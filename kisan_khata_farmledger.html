@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kisan Khata (FarmLedger) — Ramesh Patidar</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans Devanagari for crisp Hindi/Hinglish legibility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Devanagari', 'sans-serif'],
+          },
+          colors: {
+            kisan: {
+              50: '#f2f8f4',
+              100: '#dfeee4',
+              200: '#c0ddcb',
+              500: '#2d7a47',
+              600: '#1f6336',
+              700: '#174d2a',
+              800: '#123d22',
+              900: '#0d2e19',
+            },
+            soil: {
+              50: '#fdf8f3',
+              100: '#f9eedf',
+              500: '#b45309',
+              600: '#92400e',
+              700: '#78350f',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar and touch-friendly enhancements */
+    body {
+      font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
+      background-color: #f1f5f2;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+    /* High contrast outdoor focus rings */
+    input:focus, select:focus, button:focus {
+      outline: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-28 select-none sm:select-auto">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Main Mobile-First Container (Centered card layout on desktop, full width on mobile) -->
+  <div class="max-w-lg mx-auto min-h-screen bg-[#f4f7f5] shadow-2xl border-x border-slate-200/80 relative">
+
+    <!-- A. TOP HEADER -->
+    <header class="bg-gradient-to-br from-kisan-800 via-kisan-700 to-kisan-600 text-white px-4 pt-4 pb-3.5 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur border border-white/25 flex items-center justify-center shadow-inner shrink-0">
+            <!-- Wheat / Sprout SVG -->
+            <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/>
+              <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/>
+              <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/>
+              <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-lg font-extrabold tracking-tight leading-none">Kisan Khata</h1>
+              <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-400 text-slate-900 px-1.5 py-0.5 rounded-md">FarmLedger</span>
+            </div>
+            <p class="text-xs text-kisan-100 mt-1 font-medium flex items-center gap-1.5">
+              <span>👨‍🌾 <strong id="headerFarmerName">Ramesh Patidar</strong></span>
+              <span class="opacity-60">•</span>
+              <span class="bg-black/25 px-2 py-0.5 rounded-full text-amber-200 font-bold">Total: <span id="headerTotalLand">10</span> Bigha</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- + Old Warehouse Stock Onboarding Button -->
+        <button onclick="openModal('oldStockModal')" class="bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-extrabold text-xs px-3 py-2.5 rounded-xl shadow-md transition flex flex-col items-center leading-tight shrink-0 border border-amber-300">
+          <span>+ Old Stock</span>
+          <span class="text-[10px] font-semibold opacity-80">Purana Godam</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- STICKY GLOBAL FILTER BAR -->
+    <div class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3.5 py-2.5 shadow-sm">
+      <div class="grid grid-cols-2 gap-2.5">
+        <!-- 1. Period Switcher -->
+        <div class="relative">
+          <label for="periodFilter" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5 pl-1">Season / Samay</label>
+          <select id="periodFilter" onchange="handlePeriodChange(this.value)" class="w-full bg-slate-100 hover:bg-slate-200/70 border border-slate-300 text-slate-900 text-xs sm:text-sm font-bold rounded-xl px-2.5 py-2 pr-7 appearance-none cursor-pointer transition">
+            <option value="Rabi 2026-27">🌱 Rabi 2026-27 (Active)</option>
+            <option value="Kharif 2026">🌾 Kharif 2026 (Prev)</option>
+            <option value="FY 2026-27">📅 Full Year FY 2026-27</option>
+          </select>
+          <span class="pointer-events-none absolute right-2.5 bottom-2.5 text-slate-600 text-xs">▼</span>
+        </div>
+
+        <!-- 2. Crop Filter (with + Add New Crop trigger) -->
+        <div class="relative">
+          <label for="cropFilter" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5 pl-1">Fasal (Crop)</label>
+          <select id="cropFilter" onchange="handleCropFilterChange(this.value)" class="w-full bg-kisan-50 hover:bg-kisan-100/70 border border-kisan-300 text-kisan-900 text-xs sm:text-sm font-bold rounded-xl px-2.5 py-2 pr-7 appearance-none cursor-pointer transition">
+            <!-- Populated dynamically -->
+          </select>
+          <span class="pointer-events-none absolute right-2.5 bottom-2.5 text-kisan-700 text-xs">▼</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT DASHBOARD -->
+    <main class="px-3.5 pt-3.5 space-y-4">
+
+      <!-- 1. PAISA HISAAB (3-Number Summary Cards) -->
+      <section aria-label="Paisa Hisaab Summary">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+            <span>💰 Paisa Hisaab</span>
+            <span id="summaryScopeBadge" class="text-[11px] font-semibold normal-case bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">Rabi 2026-27 • All Crops</span>
+          </h2>
+          <button id="udhaarQuickBtn" onclick="openUdhaarModal()" class="hidden text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-full active:scale-95 transition">
+            ⏳ Udhaar: <span id="headerUdhaarAmt">₹0</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <!-- Kul Kharcha -->
+          <div class="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-sm">
+            <div class="text-[11px] font-bold text-rose-700 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-rose-500"></span> Kul Kharcha
+            </div>
+            <div class="text-[10px] text-slate-500 font-medium">Total Lagat</div>
+            <div id="kpiKharcha" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1 tracking-tight">₹0</div>
+          </div>
+
+          <!-- Kul Kamai -->
+          <div class="bg-white rounded-2xl p-3 border border-slate-200/90 shadow-sm">
+            <div class="text-[11px] font-bold text-kisan-700 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-kisan-500"></span> Kul Kamai
+            </div>
+            <div class="text-[10px] text-slate-500 font-medium">Total Bikri</div>
+            <div id="kpiKamai" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1 tracking-tight">₹0</div>
+          </div>
+
+          <!-- Shuddh Munafa -->
+          <div id="kpiProfitCard" class="bg-emerald-50 rounded-2xl p-3 border border-emerald-200 shadow-sm">
+            <div id="kpiProfitLabel" class="text-[11px] font-bold text-emerald-800 flex items-center gap-1">
+              <span>📈 Munafa</span>
+            </div>
+            <div class="text-[10px] text-emerald-700/80 font-medium" id="kpiProfitSub">Net Profit</div>
+            <div id="kpiMunafa" class="text-base sm:text-lg font-extrabold text-emerald-800 mt-1 tracking-tight">₹0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. GODAM / FARM STORE BALANCE STRIP -->
+      <section aria-label="Godam Farm Store Balance" class="bg-slate-900 text-white rounded-2xl p-3.5 shadow-md border border-slate-800">
+        <div class="flex items-center justify-between mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🏚️</span>
+            <div>
+              <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Godam / Farm Store Stock</h2>
+              <p class="text-[11px] text-slate-400">Khad & Diesel available in store</p>
+            </div>
+          </div>
+          <button onclick="openKharchaWithCategory('StoreInput')" class="text-xs font-bold bg-white/10 hover:bg-white/20 active:scale-95 text-amber-200 border border-white/15 px-2.5 py-1.5 rounded-xl transition">
+            + Buy / Use
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2" id="storeStripGrid">
+          <!-- Rendered dynamically -->
+        </div>
+      </section>
+
+      <!-- 3. ZAMEEN (LAND) ALLOCATION CARD -->
+      <section id="landAllocationSection" aria-label="Zameen Land Allocation" class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+              <span>🗺️ Zameen Hisaab (Land)</span>
+            </h2>
+            <p id="landSubtitle" class="text-xs text-slate-500">10 Bigha Total • Rabi 2026-27</p>
+          </div>
+          <button onclick="openModal('addCropModal')" class="bg-kisan-50 hover:bg-kisan-100 active:scale-95 text-kisan-800 border border-kisan-300 text-xs font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1">
+            <span>+ Nayi Fasal</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-4 mt-2">
+          <!-- Doughnut Chart Canvas Container -->
+          <div class="w-28 h-28 relative shrink-0">
+            <canvas id="landChart"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span class="text-base font-extrabold text-slate-900 leading-none" id="chartCenterBigha">10</span>
+              <span class="text-[10px] font-bold text-slate-500 uppercase">Bigha</span>
+            </div>
+          </div>
+
+          <!-- Legend Breakdown -->
+          <div id="landLegendList" class="flex-1 space-y-2 text-xs">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. CROP-WISE BREAKDOWN CARDS -->
+      <section aria-label="Crop Wise Breakdown">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+            <span>🌾 Fasal-War Khata (Crop Cards)</span>
+          </h2>
+          <button onclick="openModal('addCropModal')" class="text-xs font-bold text-kisan-700 hover:underline">
+            + Add Crop
+          </button>
+        </div>
+
+        <div id="cropCardsContainer" class="space-y-3">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- 5. RECENT KHATA BAHI (TRANSACTIONS LEDGER) -->
+      <section aria-label="Recent Transactions" class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">📒 Khata Bahi (Recent Entries)</h2>
+            <p class="text-[11px] text-slate-500">Tap pending Udhaar to record payment</p>
+          </div>
+          <span id="txCountBadge" class="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">0 Entries</span>
+        </div>
+
+        <div id="transactionsList" class="divide-y divide-slate-100 max-h-80 overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- Footer with Reset Demo Data option -->
+      <footer class="pt-2 pb-6 text-center text-xs text-slate-500 space-y-1.5">
+        <p class="font-medium">Kisan Khata • Made for Indian Farmers 🇮🇳</p>
+        <button onclick="resetDemoData()" class="text-[11px] font-semibold text-slate-400 hover:text-rose-600 underline">
+          Reset Demo Data (Ramesh Patidar)
+        </button>
+      </footer>
+
+    </main>
+
+    <!-- FLOATING BOTTOM ACTION BAR -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2.5 shadow-[0_-6px_20px_rgba(0,0,0,0.08)]">
+      <div class="grid grid-cols-3 gap-2">
+        <!-- + Kharcha -->
+        <button onclick="openModal('kharchaModal')" class="bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold py-3 px-2 rounded-2xl shadow-md flex flex-col items-center justify-center transition">
+          <span class="text-sm leading-none">+ Kharcha</span>
+          <span class="text-[10px] font-medium text-rose-100 mt-1">Lagat / Store</span>
+        </button>
+
+        <!-- + Bikri -->
+        <button onclick="openModal('bikriModal')" class="bg-kisan-600 hover:bg-kisan-700 active:scale-95 text-white font-extrabold py-3 px-2 rounded-2xl shadow-md flex flex-col items-center justify-center transition">
+          <span class="text-sm leading-none">+ Bikri</span>
+          <span class="text-[10px] font-medium text-kisan-100 mt-1">Mandi Sale</span>
+        </button>
+
+        <!-- Ask Hisaab -->
+        <button onclick="openModal('askHisaabModal')" class="bg-slate-900 hover:bg-slate-800 active:scale-95 text-amber-300 font-extrabold py-3 px-2 rounded-2xl shadow-md border border-slate-700 flex flex-col items-center justify-center transition">
+          <span class="text-sm leading-none flex items-center gap-1">💬 Ask Hisaab</span>
+          <span class="text-[10px] font-medium text-slate-300 mt-1">Poochein</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: + KHARCHA (SMART EXPENSE & FARM STORE MODAL)                 -->
+  <!-- ===================================================================== -->
+  <div id="kharchaModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl animate-slide-up overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-rose-600 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-lg font-extrabold leading-tight">+ Naya Kharcha / Store Entry</h3>
+          <p class="text-xs text-rose-100">Select category below to record lagat or stock</p>
+        </div>
+        <button onclick="closeModal('kharchaModal')" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold text-lg">✕</button>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <form id="kharchaForm" onsubmit="submitKharcha(event)" class="p-4 overflow-y-auto space-y-4">
+        
+        <!-- Visual Category Icon Grid -->
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">1. Category Chunein (Select Type)</label>
+          <div class="grid grid-cols-3 gap-2" id="kharchaCategoryGrid">
+            <button type="button" data-cat="Seed" onclick="selectKharchaCategory('Seed')" class="cat-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center gap-1 transition active:scale-95">
+              <span class="text-2xl">🌱</span>
+              <span class="text-xs font-extrabold text-slate-800">Seed (Beej)</span>
+            </button>
+            <button type="button" data-cat="Urea/Khad" onclick="selectKharchaCategory('Urea/Khad')" class="cat-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center gap-1 transition active:scale-95">
+              <span class="text-2xl">🧪</span>
+              <span class="text-xs font-extrabold text-slate-800">Urea / Khad</span>
+            </button>
+            <button type="button" data-cat="Diesel/Machinery" onclick="selectKharchaCategory('Diesel/Machinery')" class="cat-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center gap-1 transition active:scale-95">
+              <span class="text-2xl">🚜</span>
+              <span class="text-xs font-extrabold text-slate-800">Tractor/Diesel</span>
+            </button>
+            <button type="button" data-cat="Mazdoor" onclick="selectKharchaCategory('Mazdoor')" class="cat-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center gap-1 transition active:scale-95">
+              <span class="text-2xl">👷</span>
+              <span class="text-xs font-extrabold text-slate-800">Mazdoor</span>
+            </button>
+            <button type="button" data-cat="Bijli" onclick="selectKharchaCategory('Bijli')" class="cat-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center gap-1 transition active:scale-95">
+              <span class="text-2xl">⚡</span>
+              <span class="text-xs font-extrabold text-slate-800">Bijli / Pani</span>
+            </button>
+            <button type="button" data-cat="Dawai" onclick="selectKharchaCategory('Dawai')" class="cat-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center gap-1 transition active:scale-95">
+              <span class="text-2xl">🧴</span>
+              <span class="text-xs font-extrabold text-slate-800">Dawai / Spray</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- SPECIAL FLOW 1: UREA / KHAD (Store vs Field) -->
+        <div id="flowUreaKhad" class="hidden space-y-3 bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200">
+          <div class="grid grid-cols-2 gap-2 bg-amber-100/80 p-1 rounded-xl">
+            <button type="button" id="btnKhadBuy" onclick="setKhadMode('buy')" class="py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition">
+              🛒 Naya Khareeda<br><span class="text-[10px] font-medium text-slate-500">Buy Bulk to Store</span>
+            </button>
+            <button type="button" id="btnKhadUse" onclick="setKhadMode('use')" class="py-2 px-2 rounded-lg text-xs font-extrabold text-slate-600 transition">
+              🌾 Stock Se Lagaya<br><span class="text-[10px] font-medium text-slate-500">Use from Godam</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Khad Type</label>
+              <select id="khadItemSelect" onchange="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold">
+                <option value="Urea">Urea (Bag)</option>
+                <option value="DAP">DAP (Bag)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Quantity (Bags)</label>
+              <input type="number" id="khadQty" step="0.5" min="0.5" value="2" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+            </div>
+          </div>
+
+          <!-- Buy mode rate -->
+          <div id="khadBuyRateBox">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Rate per Bag (₹)</label>
+            <input type="number" id="khadBuyRate" min="1" value="270" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+            <p class="text-[11px] text-amber-800 mt-1 font-medium">Adds bags to Godam Store & updates average bag cost.</p>
+          </div>
+
+          <!-- Use mode info -->
+          <div id="khadUseInfoBox" class="hidden bg-white p-2.5 rounded-xl border border-amber-200 text-xs">
+            <div class="flex justify-between font-bold text-slate-700">
+              <span>Available in Godam:</span>
+              <span id="khadAvailText" class="text-kisan-700">7 Bags</span>
+            </div>
+            <div class="flex justify-between font-bold text-slate-700 mt-1">
+              <span>Avg Store Rate:</span>
+              <span id="khadAvgRateText">₹270 / bag</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- SPECIAL FLOW 2: DIESEL / MACHINERY -->
+        <div id="flowMachinery" class="hidden space-y-3 bg-sky-50/70 p-3.5 rounded-2xl border border-sky-200">
+          <div class="grid grid-cols-3 gap-1.5 bg-sky-100/90 p-1 rounded-xl">
+            <button type="button" id="btnMachOwn" onclick="setMachineryMode('own_tractor')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold bg-white text-slate-900 shadow-xs transition">
+              🚜 Apna Tractor<br><span class="text-[9px] font-normal text-slate-500">Store Diesel</span>
+            </button>
+            <button type="button" id="btnMachRent" onclick="setMachineryMode('rented')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold text-slate-600 transition">
+              🤝 Kiraye Ka<br><span class="text-[9px] font-normal text-slate-500">Tractor/Harvester</span>
+            </button>
+            <button type="button" id="btnMachBuyDiesel" onclick="setMachineryMode('buy_diesel')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold text-slate-600 transition">
+              ⛽ Buy Diesel<br><span class="text-[9px] font-normal text-slate-500">Fill Store Drum</span>
+            </button>
+          </div>
+
+          <!-- Sub-mode A: Apna Tractor (Uses Diesel from Store) -->
+          <div id="machOwnBox" class="space-y-2.5">
+            <div class="bg-white p-2.5 rounded-xl border border-sky-200 flex justify-between items-center text-xs">
+              <span class="font-bold text-slate-600">Store Diesel Balance:</span>
+              <span id="machDieselAvail" class="font-extrabold text-sky-800">45 Liters (@ ₹92/L)</span>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Diesel Used in Field (Liters)</label>
+              <input type="number" id="machDieselLiters" step="0.5" min="0.5" value="10" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Kaam (Work Note - Optional)</label>
+              <input type="text" id="machOwnNote" placeholder="e.g., Rotavator / Hakai / Threshing" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <!-- Sub-mode B: Kiraye Ka Tractor/Harvester -->
+          <div id="machRentBox" class="hidden space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Hours / Bigha</label>
+                <input type="number" id="machRentUnits" step="0.5" min="0.5" value="3" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Rate (₹ / Hr or Bigha)</label>
+                <input type="number" id="machRentRate" min="1" value="800" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Payment Status</label>
+                <select id="machRentStatus" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold">
+                  <option value="Paid">✅ Paid Now (Nagad)</option>
+                  <option value="Udhaar">⏳ Pending Udhaar (Baaki)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tractor Malik / Vendor</label>
+                <input type="text" id="machRentVendor" placeholder="e.g., Suresh Patel" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-mode C: Buy Bulk Diesel to Store -->
+          <div id="machBuyDieselBox" class="hidden space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Diesel Liters</label>
+                <input type="number" id="dieselBuyLiters" step="1" min="1" value="20" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Rate (₹ / Liter)</label>
+                <input type="number" id="dieselBuyRate" step="0.5" min="1" value="92" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SPECIAL FLOW 3: MAZDOOR (LABOR) CALCULATOR -->
+        <div id="flowMazdoor" class="hidden space-y-3 bg-purple-50/70 p-3.5 rounded-2xl border border-purple-200">
+          <div class="grid grid-cols-2 gap-2 bg-purple-100/80 p-1 rounded-xl">
+            <button type="button" id="btnMazDaily" onclick="setMazdoorMode('daily')" class="py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition">
+              👷 Rozana (Daily)<br><span class="text-[10px] font-medium text-slate-500">Workers × Days × Rate</span>
+            </button>
+            <button type="button" id="btnMazTheka" onclick="setMazdoorMode('theka')" class="py-2 px-2 rounded-lg text-xs font-extrabold text-slate-600 transition">
+              📋 Contract (Theka)<br><span class="text-[10px] font-medium text-slate-500">Lump Sum + Peshgi</span>
+            </button>
+          </div>
+
+          <!-- Daily Wage Mode -->
+          <div id="mazDailyBox" class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Mazdoor (Qty)</label>
+              <input type="number" id="mazWorkers" min="1" value="4" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2.5 text-sm font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Din (Days)</label>
+              <input type="number" id="mazDays" step="0.5" min="0.5" value="2" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2.5 text-sm font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Rozana (₹)</label>
+              <input type="number" id="mazRate" min="50" value="350" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2.5 text-sm font-extrabold" />
+            </div>
+          </div>
+
+          <!-- Contract / Theka Mode -->
+          <div id="mazThekaBox" class="hidden space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Total Theka (₹)</label>
+                <input type="number" id="mazThekaTotal" min="1" value="6000" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Advance / Peshgi (₹)</label>
+                <input type="number" id="mazPeshgi" min="0" value="2000" oninput="recalcKharchaPreview()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+              </div>
+            </div>
+            <div class="flex justify-between items-center bg-white px-3 py-2 rounded-xl border border-purple-200 text-xs">
+              <span class="font-bold text-slate-600">Baaki Theka Balance:</span>
+              <span id="mazThekaBalance" class="font-extrabold text-purple-800">₹4,000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- STANDARD DIRECT EXPENSE AMOUNT (Seed, Bijli, Dawai) -->
+        <div id="flowDirectAmount" class="space-y-2.5">
+          <div>
+            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Total Amount (₹)</label>
+            <input type="number" id="directExpenseAmount" min="1" placeholder="e.g., 2500" oninput="recalcKharchaPreview()" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-rose-500 rounded-2xl px-4 py-3 text-lg font-extrabold text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Details / Note (Optional)</label>
+            <input type="text" id="directExpenseNote" placeholder="e.g., Nindaai / Fungicide spray / Motor bill" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+          </div>
+        </div>
+
+        <!-- CROP TARGET & BIGHA AUTO-SPLITTER (Shown whenever expense applies to field crops) -->
+        <div id="fieldAllocationBlock" class="space-y-3 pt-1 border-t border-slate-200">
+          <div>
+            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Kaunsi Fasal? (Target Crop)</label>
+            <select id="kharchaCropSelect" onchange="recalcKharchaPreview()" class="w-full bg-kisan-50 border border-kisan-300 text-kisan-950 rounded-xl px-3.5 py-2.5 text-sm font-extrabold">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+
+          <!-- Bigha Auto-Splitter Checkbox -->
+          <label class="flex items-start gap-2.5 bg-slate-100 p-3 rounded-2xl border border-slate-200 cursor-pointer active:bg-slate-200/70">
+            <input type="checkbox" id="bighaSplitCheckbox" onchange="toggleBighaSplit()" class="mt-0.5 w-5 h-5 rounded accent-kisan-600 shrink-0" />
+            <div class="text-xs">
+              <span class="font-extrabold text-slate-900 block">Split across all active crops by Bigha</span>
+              <span class="text-slate-600">Sabhi fasalon mein Bigha ke hisaab se barabar baantein</span>
+            </div>
+          </label>
+
+          <!-- Live Bigha Split Preview -->
+          <div id="bighaSplitPreviewBox" class="hidden bg-kisan-50 border border-kisan-200 rounded-xl p-2.5 text-xs space-y-1">
+            <div class="font-extrabold text-kisan-900">Bigha Split Preview:</div>
+            <div id="bighaSplitBreakdown" class="text-slate-700 space-y-0.5"></div>
+          </div>
+        </div>
+
+        <!-- Calculated Total Summary Box -->
+        <div class="bg-slate-900 text-white rounded-2xl p-3.5 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold" id="kharchaPreviewLabel">Total Kharcha Lagat</div>
+            <div class="text-xs text-slate-300" id="kharchaPreviewSub">Direct crop expense</div>
+          </div>
+          <div class="text-xl font-extrabold text-amber-300" id="kharchaPreviewTotal">₹0</div>
+        </div>
+
+        <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 active:scale-98 text-white font-extrabold py-3.5 rounded-2xl text-base shadow-lg transition">
+          Save Kharcha Entry ✓
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: + BIKRI (MANDI SALE & UDHAAR MODAL)                          -->
+  <!-- ===================================================================== -->
+  <div id="bikriModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl animate-slide-up overflow-hidden">
+      <div class="px-5 py-4 bg-kisan-700 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-lg font-extrabold leading-tight">+ Mandi Bikri (Crop Sale)</h3>
+          <p class="text-xs text-kisan-100">Record harvest sale, deductions & Udhaar</p>
+        </div>
+        <button onclick="closeModal('bikriModal')" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold text-lg">✕</button>
+      </div>
+
+      <form id="bikriForm" onsubmit="submitBikri(event)" class="p-4 overflow-y-auto space-y-3.5">
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Select Fasal (Warehouse Stock)</label>
+          <select id="bikriCropSelect" onchange="updateBikriCropInfo()" class="w-full bg-kisan-50 border border-kisan-300 text-kisan-950 rounded-xl px-3.5 py-3 text-sm font-extrabold">
+            <!-- Populated dynamically -->
+          </select>
+          <p id="bikriAvailStockHint" class="text-xs font-bold text-kisan-700 mt-1">Available in Godam: 0 Quintals</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Quantity Sold (Quintal)</label>
+            <input type="number" id="bikriQty" step="0.1" min="0.1" required oninput="recalcBikriPreview()" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-kisan-600 rounded-xl px-3 py-2.5 text-base font-extrabold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mandi Rate (₹ / Qtl)</label>
+            <input type="number" id="bikriRate" min="1" required oninput="recalcBikriPreview()" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-kisan-600 rounded-xl px-3 py-2.5 text-base font-extrabold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Hammali / Tulai Cut (₹)</label>
+            <input type="number" id="bikriDeduction" min="0" value="0" oninput="recalcBikriPreview()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Cash / Bank Received (₹)</label>
+            <input type="number" id="bikriReceived" min="0" required oninput="recalcBikriPreview()" class="w-full bg-emerald-50 border border-emerald-300 rounded-xl px-3 py-2.5 text-sm font-extrabold text-emerald-950" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Arhatiya / Vyapari Name & Mandi</label>
+          <input type="text" id="bikriBuyer" placeholder="e.g., Mahavir Traders, Indore Mandi" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold" />
+        </div>
+
+        <!-- Auto-Calculation Card -->
+        <div class="bg-slate-900 text-white rounded-2xl p-3.5 space-y-2 text-xs">
+          <div class="flex justify-between text-slate-300">
+            <span>Gross Sale (Kul Rakam):</span>
+            <span id="bikriGrossDisp" class="font-bold text-white">₹0</span>
+          </div>
+          <div class="flex justify-between text-slate-300">
+            <span>Net Payable (Hammali Kaat Kar):</span>
+            <span id="bikriNetDisp" class="font-extrabold text-emerald-300 text-sm">₹0</span>
+          </div>
+          <div class="border-t border-slate-700 pt-2 flex justify-between items-center">
+            <span class="font-bold text-amber-300">Pending Udhaar (Baaki Lena):</span>
+            <span id="bikriUdhaarDisp" class="font-extrabold text-amber-300 text-base">₹0</span>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full bg-kisan-600 hover:bg-kisan-700 active:scale-98 text-white font-extrabold py-3.5 rounded-2xl text-base shadow-lg transition">
+          Record Mandi Bikri ✓
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: + OLD STOCK (MID-SEASON ONBOARDING WIZARD)                   -->
+  <!-- ===================================================================== -->
+  <div id="oldStockModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl animate-slide-up overflow-hidden">
+      <div class="px-5 py-4 bg-amber-500 text-slate-950 flex items-center justify-between shrink-0">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider bg-black/15 px-2 py-0.5 rounded-md">Mid-Season Setup</span>
+          <h3 class="text-lg font-extrabold leading-tight mt-0.5">+ Old Warehouse Stock (Purana Godam)</h3>
+        </div>
+        <button onclick="closeModal('oldStockModal')" class="w-9 h-9 rounded-full bg-black/15 hover:bg-black/25 flex items-center justify-center font-bold text-lg">✕</button>
+      </div>
+
+      <form id="oldStockForm" onsubmit="submitOldStock(event)" class="p-4 overflow-y-auto space-y-4">
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950 leading-relaxed">
+          <strong>Beech season mein jud rahe hain?</strong> Purani kati hui fasal jo abhi Godam mein rakhi hai (jaise Kharif ka Soybean ya pichla Lahsun), uska seedha Quintal stock aur andazan kharcha yahan daalein — purani tarikhon ki zaroorat nahi.
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">1. Select Existing Crop OR Add New</label>
+          <select id="oldStockCropChoice" onchange="toggleOldStockNewCropFields()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-extrabold">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <!-- Shown if farmer chooses "+ New Crop" inside Old Stock wizard -->
+        <div id="oldStockNewFields" class="hidden grid grid-cols-2 gap-2.5 bg-slate-100 p-3 rounded-2xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Crop Name (English)</label>
+            <input type="text" id="oldNewCropEn" placeholder="e.g., Chickpea" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Hindi Name</label>
+            <input type="text" id="oldNewCropHi" placeholder="e.g., Chana" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Season</label>
+            <select id="oldNewCropSeason" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+              <option value="Kharif 2026">Kharif 2026</option>
+              <option value="Rabi 2026-27">Rabi 2026-27</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Opening Stock (Quintal) *</label>
+            <input type="number" id="oldStockQty" step="0.5" min="0.5" required placeholder="e.g., 18" class="w-full bg-slate-50 border-2 border-amber-400 rounded-xl px-3 py-2.5 text-base font-extrabold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Past Lump-Sum Cost (₹)</label>
+            <input type="number" id="oldStockCost" min="0" placeholder="Optional e.g. 15000" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-base font-extrabold" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-98 text-slate-950 font-extrabold py-3.5 rounded-2xl text-base shadow-lg transition">
+          Add to Warehouse Stock ✓
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: + ADD NEW CROP MODAL (FROM FILTER OR LAND CARD)              -->
+  <!-- ===================================================================== -->
+  <div id="addCropModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl animate-slide-up overflow-hidden">
+      <div class="px-5 py-4 bg-kisan-800 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-lg font-extrabold leading-tight">+ Nayi Fasal Jodein (Add Crop)</h3>
+          <p class="text-xs text-kisan-200">Allocate Bigha from Khali Zameen</p>
+        </div>
+        <button onclick="closeModal('addCropModal')" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold text-lg">✕</button>
+      </div>
+
+      <form id="addCropForm" onsubmit="submitNewCrop(event)" class="p-4 overflow-y-auto space-y-3.5">
+        <!-- Quick Crop Suggestion Pills -->
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Quick Suggestions (Tap to fill)</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="fillCropSuggestion('Onion','Pyaz','🧅')" class="text-xs font-bold bg-kisan-50 hover:bg-kisan-100 text-kisan-800 border border-kisan-200 px-2.5 py-1.5 rounded-xl">🧅 Onion (Pyaz)</button>
+            <button type="button" onclick="fillCropSuggestion('Chickpea','Chana','🫘')" class="text-xs font-bold bg-kisan-50 hover:bg-kisan-100 text-kisan-800 border border-kisan-200 px-2.5 py-1.5 rounded-xl">🫘 Chickpea (Chana)</button>
+            <button type="button" onclick="fillCropSuggestion('Mustard','Sarson','🌼')" class="text-xs font-bold bg-kisan-50 hover:bg-kisan-100 text-kisan-800 border border-kisan-200 px-2.5 py-1.5 rounded-xl">🌼 Mustard (Sarson)</button>
+            <button type="button" onclick="fillCropSuggestion('Potato','Aloo','🥔')" class="text-xs font-bold bg-kisan-50 hover:bg-kisan-100 text-kisan-800 border border-kisan-200 px-2.5 py-1.5 rounded-xl">🥔 Potato (Aloo)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Crop Name (English) *</label>
+            <input type="text" id="newCropName" required placeholder="e.g., Onion" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Hindi / Local Name *</label>
+            <input type="text" id="newCropHindi" required placeholder="e.g., Pyaz" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Season *</label>
+            <select id="newCropSeason" onchange="updateAvailableLandHint()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold">
+              <option value="Rabi 2026-27">Rabi 2026-27</option>
+              <option value="Kharif 2026">Kharif 2026</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Bigha Allocated *</label>
+            <input type="number" id="newCropBigha" step="0.5" min="0.5" max="10" value="2" required class="w-full bg-slate-50 border-2 border-kisan-500 rounded-xl px-3 py-2.5 text-base font-extrabold" />
+          </div>
+        </div>
+
+        <div id="newCropLandHint" class="bg-kisan-50 border border-kisan-200 rounded-xl p-2.5 text-xs font-bold text-kisan-900">
+          Available Khali Zameen in Rabi 2026-27: 2 Bigha
+        </div>
+
+        <button type="submit" class="w-full bg-kisan-700 hover:bg-kisan-800 active:scale-98 text-white font-extrabold py-3.5 rounded-2xl text-base shadow-lg transition">
+          Create Crop & Allocate Land ✓
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: RECORD NEW HARVEST (UPAJ) INTO GODAM                         -->
+  <!-- ===================================================================== -->
+  <div id="harvestModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">🌾 Nayi Upaj (Add Harvest)</h3>
+          <p id="harvestCropTitle" class="text-xs font-bold text-kisan-700">Crop Name</p>
+        </div>
+        <button onclick="closeModal('harvestModal')" class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <form onsubmit="submitHarvestEntry(event)" class="space-y-3">
+        <input type="hidden" id="harvestCropId" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Harvested Quantity to Add to Godam (Quintals)</label>
+          <input type="number" id="harvestQtyInput" step="0.5" min="0.5" required placeholder="e.g., 12" class="w-full bg-slate-50 border-2 border-kisan-500 rounded-xl px-3.5 py-3 text-lg font-extrabold" />
+        </div>
+        <button type="submit" class="w-full bg-kisan-600 text-white font-extrabold py-3 rounded-2xl shadow-md">
+          Add Quintals to Godam ✓
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: PENDING MANDI UDHAAR LIST & SETTLEMENT                       -->
+  <!-- ===================================================================== -->
+  <div id="udhaarModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[85vh] flex flex-col shadow-2xl animate-slide-up overflow-hidden">
+      <div class="px-5 py-4 bg-amber-500 text-slate-950 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-lg font-extrabold">⏳ Pending Mandi Udhaar</h3>
+          <p class="text-xs font-semibold opacity-80">Vyapari / Arhatiya se baaki lena</p>
+        </div>
+        <button onclick="closeModal('udhaarModal')" class="w-9 h-9 rounded-full bg-black/15 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div id="udhaarListContainer" class="p-4 overflow-y-auto space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- DRAWER 7: "ASK HISAAB" CONVERSATIONAL QUERY DRAWER                    -->
+  <!-- ===================================================================== -->
+  <div id="askHisaabModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-slate-50 w-full max-w-lg rounded-t-3xl sm:rounded-3xl h-[88vh] flex flex-col shadow-2xl animate-slide-up overflow-hidden border border-slate-300">
+      <!-- Header -->
+      <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-lg">💬</div>
+          <div>
+            <h3 class="text-base font-extrabold text-amber-300 leading-tight">Ask Hisaab (Khata Sahayak)</h3>
+            <p class="text-[11px] text-slate-300">Hindi ya Hinglish mein apna hisaab poochein</p>
+          </div>
+        </div>
+        <button onclick="closeModal('askHisaabModal')" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold text-lg">✕</button>
+      </div>
+
+      <!-- Quick Prompt Pills -->
+      <div class="bg-white border-b border-slate-200 px-3 py-2.5 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="askQuery('Lahsun ka poora hisaab batao')" class="whitespace-nowrap bg-kisan-50 hover:bg-kisan-100 text-kisan-900 border border-kisan-300 text-xs font-bold px-3 py-1.5 rounded-full active:scale-95 transition">
+          🧄 Lahsun ka poora hisaab batao
+        </button>
+        <button onclick="askQuery('Urea aur Diesel ka stock aur kharcha')" class="whitespace-nowrap bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs font-bold px-3 py-1.5 rounded-full active:scale-95 transition">
+          🧪 Urea aur Diesel ka stock aur kharcha
+        </button>
+        <button onclick="askQuery('Kitna Mandi Udhaar baaki hai?')" class="whitespace-nowrap bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 text-xs font-bold px-3 py-1.5 rounded-full active:scale-95 transition">
+          ⏳ Kitna Mandi Udhaar baaki hai?
+        </button>
+        <button onclick="askQuery('Gehun ka munafa kya hai?')" class="whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold px-3 py-1.5 rounded-full active:scale-95 transition">
+          🌾 Gehun ka munafa kya hai?
+        </button>
+        <button onclick="askQuery('Soybean ka godam stock aur bikri')" class="whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold px-3 py-1.5 rounded-full active:scale-95 transition">
+          🌱 Soybean ka stock aur bikri
+        </button>
+      </div>
+
+      <!-- Chat Feed Area -->
+      <div id="chatMessagesContainer" class="flex-1 p-4 overflow-y-auto space-y-3.5">
+        <!-- Welcome message -->
+        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3.5 shadow-xs text-xs text-slate-700 space-y-1.5">
+          <div class="font-extrabold text-kisan-800 text-sm">Ram Ram Ramesh ji! 🙏</div>
+          <p>Main aapke <strong>Kisan Khata</strong> ka live hisaab bata sakta hoon. Upar diye gaye buttons dabayein ya neeche apna sawaal likhein (jaise: <em>"Lahsun ki mazdoori kitni hui?"</em> ya <em>"Total munafa"</em>).</p>
+        </div>
+      </div>
+
+      <!-- Chat Text Input Bar -->
+      <form onsubmit="handleChatFormSubmit(event)" class="p-3 bg-white border-t border-slate-200 flex gap-2 shrink-0">
+        <input type="text" id="chatQueryInput" placeholder="Apna sawaal likhein... (e.g. Lahsun hisaab)" class="flex-1 bg-slate-100 border border-slate-300 focus:border-kisan-600 rounded-2xl px-4 py-3 text-sm font-semibold" />
+        <button type="submit" class="bg-kisan-600 hover:bg-kisan-700 active:scale-95 text-white font-extrabold px-5 rounded-2xl shadow-md transition">
+          Poochein
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC & LIVE STATE ENGINE                      -->
+  <!-- ===================================================================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. INITIAL REALISTIC INDIAN FARM DATA (Ramesh Patidar - 10 Bigha, Malwa MP)
+    // -------------------------------------------------------------------------
+    const STORAGE_KEY = 'kisan_khata_state_v1';
+
+    const DEFAULT_STATE = {
+      farmerName: 'Ramesh Patidar',
+      totalLandBigha: 10,
+      selectedPeriod: 'Rabi 2026-27',
+      selectedCropId: 'ALL',
+
+      // Farm Store / Godam Bulk Inputs Inventory
+      store: {
+        Urea: { name: 'Urea', unit: 'Bags', qty: 7, avgCost: 270, icon: '🧪' },
+        DAP: { name: 'DAP', unit: 'Bags', qty: 4, avgCost: 1350, icon: '🟣' },
+        Diesel: { name: 'Diesel', unit: 'Liters', qty: 45, avgCost: 92, icon: '⛽' }
+      },
+
+      // Crops across seasons
+      crops: [
+        {
+          id: 'crop_garlic_rabi',
+          name: 'Garlic',
+          hindiName: 'Lahsun',
+          icon: '🧄',
+          season: 'Rabi 2026-27',
+          bigha: 4,
+          harvestedQuintals: 32,
+          soldQuintals: 4,
+          color: '#15803d'
+        },
+        {
+          id: 'crop_wheat_rabi',
+          name: 'Wheat',
+          hindiName: 'Gehun',
+          icon: '🌾',
+          season: 'Rabi 2026-27',
+          bigha: 4,
+          harvestedQuintals: 35,
+          soldQuintals: 0,
+          color: '#d97706'
+        },
+        {
+          id: 'crop_soybean_kharif',
+          name: 'Soybean',
+          hindiName: 'Soybean',
+          icon: '🌱',
+          season: 'Kharif 2026',
+          bigha: 8,
+          harvestedQuintals: 96,
+          soldQuintals: 72,
+          color: '#0284c7'
+        },
+        {
+          id: 'crop_maize_kharif',
+          name: 'Maize',
+          hindiName: 'Makka',
+          icon: '🌽',
+          season: 'Kharif 2026',
+          bigha: 2,
+          harvestedQuintals: 24,
+          soldQuintals: 24,
+          color: '#7c3aed'
+        }
+      ],
+
+      // All Ledger Transactions (Expenses, Store Purchases, Mandi Sales)
+      transactions: [
+        // --- RABI 2026-27 TRANSACTIONS ---
+        {
+          id: 'tx_101',
+          type: 'expense',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_garlic_rabi',
+          category: 'Seed',
+          title: 'Seed (Beej) - Riyawan Silver Lahsun',
+          amount: 24000,
+          date: '18 Oct 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_102',
+          type: 'expense',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_garlic_rabi',
+          category: 'Urea/Khad',
+          title: 'DAP (3 Bags from Godam)',
+          amount: 4050,
+          date: '22 Oct 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_103',
+          type: 'expense',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_garlic_rabi',
+          category: 'Mazdoor',
+          title: 'Mazdoor (8 Workers × 3 Days @ ₹350) - Ropai',
+          amount: 8400,
+          date: '25 Oct 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_104',
+          type: 'expense',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_garlic_rabi',
+          category: 'Dawai',
+          title: 'Dawai / Spray - Thrips & Root Tonic',
+          amount: 3800,
+          date: '15 Nov 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_105',
+          type: 'expense',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_wheat_rabi',
+          category: 'Seed',
+          title: 'Seed (Beej) - Lokwan Wheat Certified',
+          amount: 6400,
+          date: '05 Nov 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_106',
+          type: 'expense',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_wheat_rabi',
+          category: 'Diesel/Machinery',
+          title: 'Apna Tractor (15L Diesel from Store) - Buvai',
+          amount: 1380,
+          date: '06 Nov 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_107',
+          type: 'expense',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_wheat_rabi',
+          category: 'Urea/Khad',
+          title: 'Urea (4 Bags from Godam)',
+          amount: 1080,
+          date: '28 Nov 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_108',
+          type: 'expense',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_wheat_rabi',
+          category: 'Bijli',
+          title: 'Bijli / Sinchai Pump Bill',
+          amount: 2200,
+          date: '04 Dec 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_109',
+          type: 'sale',
+          season: 'Rabi 2026-27',
+          cropId: 'crop_garlic_rabi',
+          title: 'Mandi Bikri - 4 Qtl @ ₹11,500/Qtl',
+          qtyQuintals: 4,
+          ratePerQuintal: 11500,
+          grossAmount: 46000,
+          deductions: 600,
+          netPayable: 45400,
+          receivedAmount: 45400,
+          pendingUdhaar: 0,
+          buyer: 'Shree Ganesh Traders, Mandsaur Mandi',
+          date: '10 Dec 2026'
+        },
+
+        // --- KHARIF 2026 TRANSACTIONS ---
+        {
+          id: 'tx_201',
+          type: 'expense',
+          season: 'Kharif 2026',
+          cropId: 'crop_soybean_kharif',
+          category: 'Seed',
+          title: 'Seed (Beej) - JS-2034 Soybean',
+          amount: 16800,
+          date: '24 Jun 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_202',
+          type: 'expense',
+          season: 'Kharif 2026',
+          cropId: 'crop_soybean_kharif',
+          category: 'Mazdoor',
+          title: 'Mazdoor Theka - Soybean Katai & Threshing',
+          amount: 19500,
+          date: '12 Oct 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_203',
+          type: 'expense',
+          season: 'Kharif 2026',
+          cropId: 'crop_soybean_kharif',
+          category: 'Dawai',
+          title: 'Dawai / Herbicide & Caterpillar Spray',
+          amount: 9200,
+          date: '05 Aug 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_204',
+          type: 'sale',
+          season: 'Kharif 2026',
+          cropId: 'crop_soybean_kharif',
+          title: 'Mandi Bikri - 72 Qtl @ ₹4,650/Qtl',
+          qtyQuintals: 72,
+          ratePerQuintal: 4650,
+          grossAmount: 334800,
+          deductions: 2300,
+          netPayable: 332500,
+          receivedAmount: 304000,
+          pendingUdhaar: 28500,
+          buyer: 'Mahavir Traders, Indore Mandi',
+          date: '20 Oct 2026'
+        },
+        {
+          id: 'tx_205',
+          type: 'expense',
+          season: 'Kharif 2026',
+          cropId: 'crop_maize_kharif',
+          category: 'Seed',
+          title: 'Seed & Khad - Hybrid Makka',
+          amount: 7500,
+          date: '28 Jun 2026',
+          paymentStatus: 'Paid'
+        },
+        {
+          id: 'tx_206',
+          type: 'sale',
+          season: 'Kharif 2026',
+          cropId: 'crop_maize_kharif',
+          title: 'Mandi Bikri - 24 Qtl @ ₹2,150/Qtl',
+          qtyQuintals: 24,
+          ratePerQuintal: 2150,
+          grossAmount: 51600,
+          deductions: 400,
+          netPayable: 51200,
+          receivedAmount: 51200,
+          pendingUdhaar: 0,
+          buyer: 'Kisan Agro Mandi, Dewas',
+          date: '15 Oct 2026'
+        }
+      ]
+    };
+
+    // Active Application State
+    let appState = loadState();
+    let landChartInstance = null;
+
+    // Temporary UI state for modals
+    let currentKharchaCat = 'Seed';
+    let khadMode = 'buy'; // 'buy' | 'use'
+    let machineryMode = 'own_tractor'; // 'own_tractor' | 'rented' | 'buy_diesel'
+    let mazdoorMode = 'daily'; // 'daily' | 'theka'
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('Could not persist state:', e);
+      }
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      renderDashboard();
+      showToast('Demo data reset to Ramesh Patidar (10 Bigha)', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. FORMATTING & HELPER UTILITIES
+    // -------------------------------------------------------------------------
+    function formatINR(num) {
+      const val = Math.round(Number(num) || 0);
+      const isNeg = val < 0;
+      const absStr = Math.abs(val).toLocaleString('en-IN');
+      return (isNeg ? '-₹' : '₹') + absStr;
+    }
+
+    function getTodayFormatted() {
+      return '14 Dec 2026';
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bgMap = {
+        success: 'bg-slate-900 text-emerald-300 border-emerald-500',
+        error: 'bg-rose-900 text-white border-rose-400',
+        info: 'bg-slate-900 text-amber-300 border-amber-400'
+      };
+      toast.className = `${bgMap[type] || bgMap.success} border-l-4 px-4 py-3 rounded-2xl shadow-xl text-xs font-extrabold flex items-center justify-between gap-2 animate-fade-in pointer-events-auto`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3000);
+    }
+
+    // Get crops visible for the selected period
+    function getCropsForPeriod(period) {
+      if (period === 'FY 2026-27') return appState.crops;
+      return appState.crops.filter(c => c.season === period);
+    }
+
+    // Compute financial & stock metrics for a single crop
+    function getCropMetrics(cropId) {
+      const crop = appState.crops.find(c => c.id === cropId);
+      if (!crop) return null;
+
+      const txs = appState.transactions.filter(t => t.cropId === cropId);
+      let totalExpense = 0;
+      let totalRevenue = 0;
+      let totalReceived = 0;
+      let pendingUdhaar = 0;
+      const categoryBreakdown = {};
+
+      txs.forEach(t => {
+        if (t.type === 'expense') {
+          totalExpense += t.amount;
+          categoryBreakdown[t.category] = (categoryBreakdown[t.category] || 0) + t.amount;
+        } else if (t.type === 'sale') {
+          totalRevenue += t.netPayable;
+          totalReceived += t.receivedAmount;
+          pendingUdhaar += t.pendingUdhaar;
+        }
+      });
+
+      const remainingStock = Math.max(0, +(crop.harvestedQuintals - crop.soldQuintals).toFixed(2));
+      const netProfit = totalRevenue - totalExpense;
+
+      return {
+        crop,
+        totalExpense,
+        totalRevenue,
+        totalReceived,
+        pendingUdhaar,
+        remainingStock,
+        netProfit,
+        categoryBreakdown,
+        txs
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. DASHBOARD RENDER ENGINE
+    // -------------------------------------------------------------------------
+    function renderDashboard() {
+      const period = appState.selectedPeriod;
+      const periodCrops = getCropsForPeriod(period);
+
+      // Sync dropdowns
+      document.getElementById('periodFilter').value = period;
+      populateCropFilterDropdown(periodCrops);
+
+      // Validate selectedCropId exists in period
+      if (appState.selectedCropId !== 'ALL' && !periodCrops.some(c => c.id === appState.selectedCropId)) {
+        appState.selectedCropId = 'ALL';
+        document.getElementById('cropFilter').value = 'ALL';
+      }
+
+      const activeFilteredCrops = appState.selectedCropId === 'ALL'
+        ? periodCrops
+        : periodCrops.filter(c => c.id === appState.selectedCropId);
+
+      // 1. Render Paisa Hisaab Summary Cards
+      let sumKharcha = 0;
+      let sumKamai = 0;
+      let sumUdhaar = 0;
+
+      activeFilteredCrops.forEach(c => {
+        const m = getCropMetrics(c.id);
+        sumKharcha += m.totalExpense;
+        sumKamai += m.totalRevenue;
+        sumUdhaar += m.pendingUdhaar;
+      });
+
+      // Also include bulk store purchases if viewing ALL crops in that season
+      if (appState.selectedCropId === 'ALL') {
+        const storeBuyTxs = appState.transactions.filter(t =>
+          t.type === 'store_purchase' &&
+          (period === 'FY 2026-27' || t.season === period)
+        );
+        storeBuyTxs.forEach(t => { sumKharcha += t.amount; });
+      }
+
+      const netMunafa = sumKamai - sumKharcha;
+
+      document.getElementById('kpiKharcha').textContent = formatINR(sumKharcha);
+      document.getElementById('kpiKamai').textContent = formatINR(sumKamai);
+      document.getElementById('kpiMunafa').textContent = formatINR(netMunafa);
+
+      const selectedCropObj = activeFilteredCrops.length === 1 && appState.selectedCropId !== 'ALL'
+        ? activeFilteredCrops[0]
+        : null;
+      document.getElementById('summaryScopeBadge').textContent =
+        `${period} • ${selectedCropObj ? selectedCropObj.hindiName : 'All Crops'}`;
+
+      // Profit/Loss Card Styling
+      const profitCard = document.getElementById('kpiProfitCard');
+      const profitLabel = document.getElementById('kpiProfitLabel');
+      const profitSub = document.getElementById('kpiProfitSub');
+      const profitVal = document.getElementById('kpiMunafa');
+
+      if (netMunafa >= 0) {
+        profitCard.className = 'bg-emerald-50 rounded-2xl p-3 border border-emerald-300 shadow-sm';
+        profitLabel.className = 'text-[11px] font-bold text-emerald-800 flex items-center gap-1';
+        profitLabel.innerHTML = '<span>📈 Munafa</span>';
+        profitSub.className = 'text-[10px] text-emerald-700 font-medium';
+        profitSub.textContent = 'Net Profit';
+        profitVal.className = 'text-base sm:text-lg font-extrabold text-emerald-800 mt-1 tracking-tight';
+      } else {
+        profitCard.className = 'bg-rose-50 rounded-2xl p-3 border border-rose-300 shadow-sm';
+        profitLabel.className = 'text-[11px] font-bold text-rose-800 flex items-center gap-1';
+        profitLabel.innerHTML = '<span>📉 Nuksan</span>';
+        profitSub.className = 'text-[10px] text-rose-700 font-medium';
+        profitSub.textContent = 'Net Loss / Lagat';
+        profitVal.className = 'text-base sm:text-lg font-extrabold text-rose-800 mt-1 tracking-tight';
+      }
+
+      // Pending Udhaar Header Pill
+      const udhaarBtn = document.getElementById('udhaarQuickBtn');
+      if (sumUdhaar > 0) {
+        udhaarBtn.classList.remove('hidden');
+        document.getElementById('headerUdhaarAmt').textContent = formatINR(sumUdhaar);
+      } else {
+        udhaarBtn.classList.add('hidden');
+      }
+
+      // 2. Render Godam / Farm Store Strip
+      renderStoreStrip();
+
+      // 3. Render Zameen (Land) Allocation Card & Chart.js
+      renderLandAllocation(period, periodCrops);
+
+      // 4. Render Crop-Wise Breakdown Cards
+      renderCropCards(activeFilteredCrops);
+
+      // 5. Render Recent Khata Bahi Transactions
+      renderTransactionsLedger(period, appState.selectedCropId);
+    }
+
+    function populateCropFilterDropdown(periodCrops) {
+      const select = document.getElementById('cropFilter');
+      let html = `<option value="ALL">🌾 All Crops (${periodCrops.length})</option>`;
+      periodCrops.forEach(c => {
+        html += `<option value="${c.id}">${c.icon} ${c.name} (${c.hindiName})</option>`;
+      });
+      html += `<option value="__ADD_NEW__">➕ Add New Crop (+ Nayi Fasal)</option>`;
+      select.innerHTML = html;
+      select.value = appState.selectedCropId;
+    }
+
+    function handlePeriodChange(newPeriod) {
+      appState.selectedPeriod = newPeriod;
+      appState.selectedCropId = 'ALL';
+      saveState();
+      renderDashboard();
+    }
+
+    function handleCropFilterChange(val) {
+      if (val === '__ADD_NEW__') {
+        // Revert dropdown immediately and open Add Crop modal
+        document.getElementById('cropFilter').value = appState.selectedCropId;
+        openModal('addCropModal');
+        return;
+      }
+      appState.selectedCropId = val;
+      saveState();
+      renderDashboard();
+    }
+
+    function renderStoreStrip() {
+      const grid = document.getElementById('storeStripGrid');
+      const items = [appState.store.Urea, appState.store.DAP, appState.store.Diesel];
+      grid.innerHTML = items.map(item => `
+        <div onclick="openKharchaWithCategory('${item.name === 'Diesel' ? 'Diesel/Machinery' : 'Urea/Khad'}')" class="bg-slate-800/90 hover:bg-slate-800 active:scale-95 cursor-pointer rounded-xl p-2.5 border border-slate-700/80 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-sm">${item.icon}</span>
+            <span class="text-[10px] font-semibold text-slate-400">₹${Math.round(item.avgCost)}/${item.unit === 'Bags' ? 'bag' : 'L'}</span>
+          </div>
+          <div class="text-sm font-extrabold text-white mt-1">${item.qty} <span class="text-xs font-semibold text-amber-300">${item.unit}</span></div>
+          <div class="text-[11px] font-bold text-slate-300">${item.name}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderLandAllocation(period, periodCrops) {
+      const section = document.getElementById('landAllocationSection');
+      const totalLand = appState.totalLandBigha;
+
+      if (period === 'FY 2026-27') {
+        document.getElementById('landSubtitle').textContent = `${totalLand} Bigha Farm • Multi-Season Crop Acreage`;
+      } else {
+        document.getElementById('landSubtitle').textContent = `${totalLand} Bigha Total • ${period}`;
+      }
+
+      const labels = [];
+      const dataValues = [];
+      const bgColors = [];
+      let allocatedSum = 0;
+
+      periodCrops.forEach(c => {
+        labels.push(`${c.name} (${c.hindiName})`);
+        dataValues.push(c.bigha);
+        bgColors.push(c.color || '#16a34a');
+        allocatedSum += c.bigha;
+      });
+
+      const unallocated = period === 'FY 2026-27' ? 0 : Math.max(0, +(totalLand - allocatedSum).toFixed(2));
+      if (unallocated > 0) {
+        labels.push('Khali Zameen (Unallocated)');
+        dataValues.push(unallocated);
+        bgColors.push('#cbd5e1');
+      }
+
+      document.getElementById('chartCenterBigha').textContent = period === 'FY 2026-27' ? allocatedSum : totalLand;
+
+      // Render Legend
+      const legendEl = document.getElementById('landLegendList');
+      let legendHtml = periodCrops.map(c => `
+        <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200/70">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.color}"></span>
+            <span class="font-bold text-slate-800">${c.icon} ${c.hindiName} <span class="text-slate-400 font-normal">(${c.season.split(' ')[0]})</span></span>
+          </div>
+          <span class="font-extrabold text-slate-900">${c.bigha} Bigha</span>
+        </div>
+      `).join('');
+
+      if (unallocated > 0) {
+        legendHtml += `
+          <div class="flex items-center justify-between bg-amber-50/80 px-2.5 py-1.5 rounded-xl border border-amber-200">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-300 shrink-0"></span>
+              <span class="font-bold text-amber-900">Khali Zameen</span>
+            </div>
+            <span class="font-extrabold text-amber-900">${unallocated} Bigha</span>
+          </div>
+        `;
+      }
+      legendEl.innerHTML = legendHtml;
+
+      // Update or Create Chart.js Doughnut
+      const ctx = document.getElementById('landChart').getContext('2d');
+      if (landChartInstance) {
+        landChartInstance.data.labels = labels;
+        landChartInstance.data.datasets[0].data = dataValues;
+        landChartInstance.data.datasets[0].backgroundColor = bgColors;
+        landChartInstance.update();
+      } else {
+        landChartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: labels,
+            datasets: [{
+              data: dataValues,
+              backgroundColor: bgColors,
+              borderWidth: 2,
+              borderColor: '#ffffff',
+              hoverOffset: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            cutout: '68%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (context) => ` ${context.label}: ${context.parsed} Bigha`
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function renderCropCards(cropsList) {
+      const container = document.getElementById('cropCardsContainer');
+      if (cropsList.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-slate-200 space-y-2">
+            <div class="text-3xl">🌱</div>
+            <p class="text-sm font-bold text-slate-700">Is season mein koi fasal nahi hai.</p>
+            <button onclick="openModal('addCropModal')" class="bg-kisan-600 text-white text-xs font-extrabold px-4 py-2 rounded-xl">+ Nayi Fasal Jodein</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = cropsList.map(crop => {
+        const m = getCropMetrics(crop.id);
+        const isProfit = m.netProfit >= 0;
+
+        return `
+          <article class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm space-y-3">
+            <!-- Top Row: Crop Title, Bigha Badge & Warehouse Stock -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-11 h-11 rounded-2xl bg-kisan-50 border border-kisan-200 flex items-center justify-center text-2xl shrink-0">
+                  ${crop.icon}
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <h3 class="text-base font-extrabold text-slate-900">${crop.name} (${crop.hindiName})</h3>
+                    <span class="text-[11px] font-extrabold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-lg border border-slate-200">${crop.bigha} Bigha</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 font-medium mt-0.5">${crop.season}</p>
+                </div>
+              </div>
+
+              <!-- Remaining Harvest Stock Pill -->
+              <div class="text-right">
+                <div class="inline-flex items-center gap-1 bg-amber-50 border border-amber-300 text-amber-950 px-2.5 py-1 rounded-xl text-xs font-extrabold">
+                  <span>🏚️ ${m.remainingStock} Qtl</span>
+                </div>
+                <button onclick="openHarvestModal('${crop.id}')" class="block ml-auto mt-1 text-[11px] font-bold text-kisan-700 hover:underline">
+                  + Add Upaj
+                </button>
+              </div>
+            </div>
+
+            <!-- Financial 3-Column Strip -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 text-xs">
+              <div>
+                <span class="text-[10px] font-bold text-slate-500 uppercase block">Total Lagat</span>
+                <span class="font-extrabold text-rose-700 text-sm">${formatINR(m.totalExpense)}</span>
+              </div>
+              <div>
+                <span class="text-[10px] font-bold text-slate-500 uppercase block">Total Bikri</span>
+                <span class="font-extrabold text-kisan-700 text-sm">${formatINR(m.totalRevenue)}</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] font-bold text-slate-500 uppercase block">${isProfit ? 'Munafa' : 'Net Hisaab'}</span>
+                <span class="font-extrabold ${isProfit ? 'text-emerald-700' : 'text-rose-700'} text-sm">${formatINR(m.netProfit)}</span>
+              </div>
+            </div>
+
+            <!-- Pending Udhaar Alert if any -->
+            ${m.pendingUdhaar > 0 ? `
+              <div class="flex items-center justify-between bg-amber-100/80 border border-amber-300 px-3 py-2 rounded-xl text-xs">
+                <span class="font-bold text-amber-950">⏳ Mandi Udhaar Baaki: <strong>${formatINR(m.pendingUdhaar)}</strong></span>
+                <button onclick="openUdhaarModal()" class="bg-amber-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-lg text-[11px] active:scale-95">Settle</button>
+              </div>
+            ` : ''}
+
+            <!-- Quick Card Actions -->
+            <div class="grid grid-cols-3 gap-2 pt-0.5">
+              <button onclick="quickAddKharchaForCrop('${crop.id}')" class="bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-800 border border-rose-200 font-bold text-xs py-2 rounded-xl transition">
+                + Kharcha
+              </button>
+              <button onclick="quickAddBikriForCrop('${crop.id}')" class="bg-kisan-50 hover:bg-kisan-100 active:scale-95 text-kisan-800 border border-kisan-200 font-bold text-xs py-2 rounded-xl transition">
+                + Bikri
+              </button>
+              <button onclick="askCropSummary('${crop.hindiName}')" class="bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border border-slate-200 font-bold text-xs py-2 rounded-xl transition">
+                📊 Hisaab
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderTransactionsLedger(period, cropIdFilter) {
+      const listEl = document.getElementById('transactionsList');
+      let txs = appState.transactions.filter(t => period === 'FY 2026-27' || t.season === period);
+      if (cropIdFilter !== 'ALL') {
+        txs = txs.filter(t => t.cropId === cropIdFilter);
+      }
+
+      // Show newest first
+      const reversed = [...txs].reverse();
+      document.getElementById('txCountBadge').textContent = `${reversed.length} Entries`;
+
+      if (reversed.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Koi entry nahi mili.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = reversed.map(t => {
+        const crop = appState.crops.find(c => c.id === t.cropId);
+        const cropBadge = crop ? `${crop.icon} ${crop.hindiName}` : '🏚️ Godam Store';
+
+        if (t.type === 'sale') {
+          return `
+            <div class="py-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-extrabold bg-kisan-100 text-kisan-800 px-2 py-0.5 rounded-md">${cropBadge}</span>
+                  <span class="text-[11px] text-slate-400">${t.date}</span>
+                </div>
+                <div class="text-xs font-extrabold text-slate-900 mt-1 truncate">${t.title}</div>
+                <div class="text-[11px] text-slate-500 truncate">${t.buyer}</div>
+                ${t.pendingUdhaar > 0 ? `
+                  <button onclick="settleUdhaarTx('${t.id}')" class="mt-1 inline-flex items-center gap-1 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                    ⏳ Udhaar ${formatINR(t.pendingUdhaar)} • Tap to Receive
+                  </button>
+                ` : ''}
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-sm font-extrabold text-kisan-700">+${formatINR(t.netPayable)}</div>
+                <div class="text-[10px] font-semibold text-slate-400">Net Bikri</div>
+              </div>
+            </div>
+          `;
+        } else {
+          const isUdhaar = t.paymentStatus === 'Udhaar';
+          return `
+            <div class="py-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-extrabold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${cropBadge}</span>
+                  <span class="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">${t.category}</span>
+                  <span class="text-[11px] text-slate-400">${t.date}</span>
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-1">${t.title}</div>
+                ${isUdhaar ? `
+                  <button onclick="markExpensePaid('${t.id}')" class="mt-1 bg-amber-100 text-amber-950 border border-amber-300 text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                    ⏳ Kiraya Udhaar • Mark Paid
+                  </button>
+                ` : ''}
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-sm font-extrabold text-rose-700">-${formatINR(t.amount)}</div>
+                <div class="text-[10px] font-semibold text-slate-400">${t.type === 'store_purchase' ? 'Store Buy' : 'Lagat'}</div>
+              </div>
+            </div>
+          `;
+        }
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. MODAL CONTROLLERS
+    // -------------------------------------------------------------------------
+    function openModal(modalId) {
+      if (modalId === 'kharchaModal') prepareKharchaModal();
+      if (modalId === 'bikriModal') prepareBikriModal();
+      if (modalId === 'oldStockModal') prepareOldStockModal();
+      if (modalId === 'addCropModal') prepareAddCropModal();
+      if (modalId === 'udhaarModal') prepareUdhaarModal();
+
+      document.getElementById(modalId).classList.remove('hidden');
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.add('hidden');
+    }
+
+    function openKharchaWithCategory(cat) {
+      openModal('kharchaModal');
+      selectKharchaCategory(cat);
+    }
+
+    function quickAddKharchaForCrop(cropId) {
+      openModal('kharchaModal');
+      document.getElementById('kharchaCropSelect').value = cropId;
+      recalcKharchaPreview();
+    }
+
+    function quickAddBikriForCrop(cropId) {
+      openModal('bikriModal');
+      document.getElementById('bikriCropSelect').value = cropId;
+      updateBikriCropInfo();
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. ACTION 1: "+ KHARCHA" SMART EXPENSE & STORE LOGIC
+    // -------------------------------------------------------------------------
+    function prepareKharchaModal() {
+      const targetPeriod = appState.selectedPeriod === 'FY 2026-27' ? 'Rabi 2026-27' : appState.selectedPeriod;
+      const crops = getCropsForPeriod(targetPeriod);
+      const cropSelect = document.getElementById('kharchaCropSelect');
+
+      cropSelect.innerHTML = crops.map(c =>
+        `<option value="${c.id}">${c.icon} ${c.name} (${c.hindiName}) — ${c.bigha} Bigha</option>`
+      ).join('');
+
+      if (appState.selectedCropId !== 'ALL' && crops.some(c => c.id === appState.selectedCropId)) {
+        cropSelect.value = appState.selectedCropId;
+      }
+
+      document.getElementById('bighaSplitCheckbox').checked = false;
+      document.getElementById('bighaSplitPreviewBox').classList.add('hidden');
+      selectKharchaCategory('Seed');
+    }
+
+    function selectKharchaCategory(cat) {
+      currentKharchaCat = cat;
+
+      // Update icon grid active state
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        if (btn.dataset.cat === cat) {
+          btn.className = 'cat-btn p-2.5 rounded-2xl border-2 border-rose-600 bg-rose-50 flex flex-col items-center gap-1 transition shadow-xs';
+        } else {
+          btn.className = 'cat-btn p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col items-center gap-1 transition active:scale-95';
+        }
+      });
+
+      // Hide all special sub-flows first
+      document.getElementById('flowUreaKhad').classList.add('hidden');
+      document.getElementById('flowMachinery').classList.add('hidden');
+      document.getElementById('flowMazdoor').classList.add('hidden');
+      document.getElementById('flowDirectAmount').classList.add('hidden');
+      document.getElementById('fieldAllocationBlock').classList.remove('hidden');
+
+      if (cat === 'Urea/Khad') {
+        document.getElementById('flowUreaKhad').classList.remove('hidden');
+        setKhadMode('use'); // Default to using from Godam or toggle easily
+      } else if (cat === 'Diesel/Machinery') {
+        document.getElementById('flowMachinery').classList.remove('hidden');
+        setMachineryMode('own_tractor');
+      } else if (cat === 'Mazdoor') {
+        document.getElementById('flowMazdoor').classList.remove('hidden');
+        setMazdoorMode('daily');
+      } else {
+        document.getElementById('flowDirectAmount').classList.remove('hidden');
+      }
+
+      recalcKharchaPreview();
+    }
+
+    function setKhadMode(mode) {
+      khadMode = mode;
+      const btnBuy = document.getElementById('btnKhadBuy');
+      const btnUse = document.getElementById('btnKhadUse');
+
+      if (mode === 'buy') {
+        btnBuy.className = 'py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition';
+        btnUse.className = 'py-2 px-2 rounded-lg text-xs font-extrabold text-slate-600 transition';
+        document.getElementById('khadBuyRateBox').classList.remove('hidden');
+        document.getElementById('khadUseInfoBox').classList.add('hidden');
+        document.getElementById('fieldAllocationBlock').classList.add('hidden');
+      } else {
+        btnUse.className = 'py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition';
+        btnBuy.className = 'py-2 px-2 rounded-lg text-xs font-extrabold text-slate-600 transition';
+        document.getElementById('khadBuyRateBox').classList.add('hidden');
+        document.getElementById('khadUseInfoBox').classList.remove('hidden');
+        document.getElementById('fieldAllocationBlock').classList.remove('hidden');
+      }
+      recalcKharchaPreview();
+    }
+
+    function setMachineryMode(mode) {
+      machineryMode = mode;
+      const btns = {
+        own_tractor: document.getElementById('btnMachOwn'),
+        rented: document.getElementById('btnMachRent'),
+        buy_diesel: document.getElementById('btnMachBuyDiesel')
+      };
+      Object.entries(btns).forEach(([k, el]) => {
+        if (k === mode) {
+          el.className = 'py-2 px-1.5 rounded-lg text-[11px] font-extrabold bg-white text-slate-900 shadow-xs transition';
+        } else {
+          el.className = 'py-2 px-1.5 rounded-lg text-[11px] font-extrabold text-slate-600 transition';
+        }
+      });
+
+      document.getElementById('machOwnBox').classList.toggle('hidden', mode !== 'own_tractor');
+      document.getElementById('machRentBox').classList.toggle('hidden', mode !== 'rented');
+      document.getElementById('machBuyDieselBox').classList.toggle('hidden', mode !== 'buy_diesel');
+      document.getElementById('fieldAllocationBlock').classList.toggle('hidden', mode === 'buy_diesel');
+
+      document.getElementById('machDieselAvail').textContent =
+        `${appState.store.Diesel.qty} Liters (@ ₹${Math.round(appState.store.Diesel.avgCost)}/L)`;
+
+      recalcKharchaPreview();
+    }
+
+    function setMazdoorMode(mode) {
+      mazdoorMode = mode;
+      const btnDaily = document.getElementById('btnMazDaily');
+      const btnTheka = document.getElementById('btnMazTheka');
+      if (mode === 'daily') {
+        btnDaily.className = 'py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition';
+        btnTheka.className = 'py-2 px-2 rounded-lg text-xs font-extrabold text-slate-600 transition';
+        document.getElementById('mazDailyBox').classList.remove('hidden');
+        document.getElementById('mazThekaBox').classList.add('hidden');
+      } else {
+        btnTheka.className = 'py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition';
+        btnDaily.className = 'py-2 px-2 rounded-lg text-xs font-extrabold text-slate-600 transition';
+        document.getElementById('mazThekaBox').classList.remove('hidden');
+        document.getElementById('mazDailyBox').classList.add('hidden');
+      }
+      recalcKharchaPreview();
+    }
+
+    function toggleBighaSplit() {
+      const checked = document.getElementById('bighaSplitCheckbox').checked;
+      document.getElementById('kharchaCropSelect').disabled = checked;
+      document.getElementById('bighaSplitPreviewBox').classList.toggle('hidden', !checked);
+      recalcKharchaPreview();
+    }
+
+    function computeKharchaAmount() {
+      if (currentKharchaCat === 'Urea/Khad') {
+        const itemKey = document.getElementById('khadItemSelect').value;
+        const qty = parseFloat(document.getElementById('khadQty').value) || 0;
+        const storeItem = appState.store[itemKey];
+
+        if (khadMode === 'buy') {
+          const rate = parseFloat(document.getElementById('khadBuyRate').value) || 0;
+          return { amount: qty * rate, sub: `Adding ${qty} Bags ${itemKey} to Godam` };
+        } else {
+          document.getElementById('khadAvailText').textContent = `${storeItem.qty} Bags`;
+          document.getElementById('khadAvgRateText').textContent = `₹${Math.round(storeItem.avgCost)} / bag`;
+          return { amount: qty * storeItem.avgCost, sub: `Using ${qty} Bags ${itemKey} from Godam` };
+        }
+      }
+
+      if (currentKharchaCat === 'Diesel/Machinery') {
+        if (machineryMode === 'own_tractor') {
+          const liters = parseFloat(document.getElementById('machDieselLiters').value) || 0;
+          const rate = appState.store.Diesel.avgCost;
+          return { amount: liters * rate, sub: `Apna Tractor: ${liters}L Diesel from Store` };
+        } else if (machineryMode === 'rented') {
+          const units = parseFloat(document.getElementById('machRentUnits').value) || 0;
+          const rate = parseFloat(document.getElementById('machRentRate').value) || 0;
+          return { amount: units * rate, sub: `Kiraya: ${units} × ₹${rate}` };
+        } else {
+          const liters = parseFloat(document.getElementById('dieselBuyLiters').value) || 0;
+          const rate = parseFloat(document.getElementById('dieselBuyRate').value) || 0;
+          return { amount: liters * rate, sub: `Buying ${liters}L Diesel to Store` };
+        }
+      }
+
+      if (currentKharchaCat === 'Mazdoor') {
+        if (mazdoorMode === 'daily') {
+          const w = parseFloat(document.getElementById('mazWorkers').value) || 0;
+          const d = parseFloat(document.getElementById('mazDays').value) || 0;
+          const r = parseFloat(document.getElementById('mazRate').value) || 0;
+          return { amount: w * d * r, sub: `${w} Workers × ${d} Days @ ₹${r}` };
+        } else {
+          const total = parseFloat(document.getElementById('mazThekaTotal').value) || 0;
+          const peshgi = parseFloat(document.getElementById('mazPeshgi').value) || 0;
+          const bal = Math.max(0, total - peshgi);
+          document.getElementById('mazThekaBalance').textContent = formatINR(bal);
+          return { amount: total, sub: `Theka ₹${total} (Peshgi Paid: ₹${peshgi})` };
+        }
+      }
+
+      const directAmt = parseFloat(document.getElementById('directExpenseAmount').value) || 0;
+      return { amount: directAmt, sub: `${currentKharchaCat} direct lagat` };
+    }
+
+    function recalcKharchaPreview() {
+      const { amount, sub } = computeKharchaAmount();
+      document.getElementById('kharchaPreviewTotal').textContent = formatINR(amount);
+      document.getElementById('kharchaPreviewSub').textContent = sub;
+
+      // Update Bigha split preview if checked
+      if (document.getElementById('bighaSplitCheckbox').checked) {
+        const targetPeriod = appState.selectedPeriod === 'FY 2026-27' ? 'Rabi 2026-27' : appState.selectedPeriod;
+        const crops = getCropsForPeriod(targetPeriod);
+        const totalBigha = crops.reduce((acc, c) => acc + c.bigha, 0);
+        const breakdownEl = document.getElementById('bighaSplitBreakdown');
+
+        if (totalBigha > 0) {
+          breakdownEl.innerHTML = crops.map(c => {
+            const share = (amount * (c.bigha / totalBigha));
+            return `<div class="flex justify-between"><span>${c.icon} ${c.hindiName} (${c.bigha}/${totalBigha} Bigha):</span><strong>${formatINR(share)}</strong></div>`;
+          }).join('');
+        } else {
+          breakdownEl.innerHTML = `<span>No active crops in this season.</span>`;
+        }
+      }
+    }
+
+    function submitKharcha(e) {
+      e.preventDefault();
+      const { amount } = computeKharchaAmount();
+      if (amount <= 0) {
+        showToast('Please enter a valid amount greater than ₹0', 'error');
+        return;
+      }
+
+      const targetPeriod = appState.selectedPeriod === 'FY 2026-27' ? 'Rabi 2026-27' : appState.selectedPeriod;
+      const isStorePurchase =
+        (currentKharchaCat === 'Urea/Khad' && khadMode === 'buy') ||
+        (currentKharchaCat === 'Diesel/Machinery' && machineryMode === 'buy_diesel');
+
+      // Case 1: Bulk Store Purchase (Urea/DAP or Diesel)
+      if (isStorePurchase) {
+        if (currentKharchaCat === 'Urea/Khad') {
+          const itemKey = document.getElementById('khadItemSelect').value;
+          const qty = parseFloat(document.getElementById('khadQty').value) || 0;
+          const rate = parseFloat(document.getElementById('khadBuyRate').value) || 0;
+          const item = appState.store[itemKey];
+          const newTotalValue = (item.qty * item.avgCost) + (qty * rate);
+          item.qty = +(item.qty + qty).toFixed(2);
+          item.avgCost = +(newTotalValue / item.qty).toFixed(2);
+
+          appState.transactions.push({
+            id: 'tx_' + Date.now(),
+            type: 'store_purchase',
+            season: targetPeriod,
+            cropId: null,
+            category: 'Urea/Khad',
+            title: `Godam Purchase: ${qty} Bags ${itemKey} @ ₹${rate}`,
+            amount: Math.round(qty * rate),
+            date: getTodayFormatted(),
+            paymentStatus: 'Paid'
+          });
+          showToast(`Added ${qty} Bags ${itemKey} to Godam Store!`, 'success');
+        } else {
+          const liters = parseFloat(document.getElementById('dieselBuyLiters').value) || 0;
+          const rate = parseFloat(document.getElementById('dieselBuyRate').value) || 0;
+          const item = appState.store.Diesel;
+          const newTotalValue = (item.qty * item.avgCost) + (liters * rate);
+          item.qty = +(item.qty + liters).toFixed(2);
+          item.avgCost = +(newTotalValue / item.qty).toFixed(2);
+
+          appState.transactions.push({
+            id: 'tx_' + Date.now(),
+            type: 'store_purchase',
+            season: targetPeriod,
+            cropId: null,
+            category: 'Diesel/Machinery',
+            title: `Godam Purchase: ${liters}L Diesel @ ₹${rate}/L`,
+            amount: Math.round(liters * rate),
+            date: getTodayFormatted(),
+            paymentStatus: 'Paid'
+          });
+          showToast(`Added ${liters}L Diesel to Farm Store!`, 'success');
+        }
+
+        saveState();
+        closeModal('kharchaModal');
+        renderDashboard();
+        return;
+      }
+
+      // Case 2: Field Crop Expense (validate store stock deductions if using from Godam)
+      let titleText = '';
+      let paymentStatus = 'Paid';
+
+      if (currentKharchaCat === 'Urea/Khad' && khadMode === 'use') {
+        const itemKey = document.getElementById('khadItemSelect').value;
+        const qty = parseFloat(document.getElementById('khadQty').value) || 0;
+        if (qty > appState.store[itemKey].qty) {
+          showToast(`Not enough ${itemKey} in Godam! Only ${appState.store[itemKey].qty} Bags left.`, 'error');
+          return;
+        }
+        appState.store[itemKey].qty = +(appState.store[itemKey].qty - qty).toFixed(2);
+        titleText = `${itemKey} (${qty} Bags from Godam)`;
+      } else if (currentKharchaCat === 'Diesel/Machinery' && machineryMode === 'own_tractor') {
+        const liters = parseFloat(document.getElementById('machDieselLiters').value) || 0;
+        if (liters > appState.store.Diesel.qty) {
+          showToast(`Not enough Diesel in Store! Only ${appState.store.Diesel.qty}L left.`, 'error');
+          return;
+        }
+        appState.store.Diesel.qty = +(appState.store.Diesel.qty - liters).toFixed(2);
+        const note = document.getElementById('machOwnNote').value.trim();
+        titleText = `Apna Tractor (${liters}L Store Diesel)${note ? ' - ' + note : ''}`;
+      } else if (currentKharchaCat === 'Diesel/Machinery' && machineryMode === 'rented') {
+        const units = parseFloat(document.getElementById('machRentUnits').value) || 0;
+        const rate = parseFloat(document.getElementById('machRentRate').value) || 0;
+        paymentStatus = document.getElementById('machRentStatus').value;
+        const vendor = document.getElementById('machRentVendor').value.trim();
+        titleText = `Kiraya Tractor (${units} × ₹${rate})${vendor ? ' - ' + vendor : ''}`;
+      } else if (currentKharchaCat === 'Mazdoor') {
+        if (mazdoorMode === 'daily') {
+          const w = document.getElementById('mazWorkers').value;
+          const d = document.getElementById('mazDays').value;
+          const r = document.getElementById('mazRate').value;
+          titleText = `Mazdoor (${w} Workers × ${d} Days @ ₹${r})`;
+        } else {
+          const peshgi = document.getElementById('mazPeshgi').value;
+          titleText = `Mazdoor Contract (Theka) • Peshgi Paid: ₹${peshgi}`;
+        }
+      } else {
+        const note = document.getElementById('directExpenseNote').value.trim();
+        titleText = `${currentKharchaCat}${note ? ' - ' + note : ' Expense'}`;
+      }
+
+      // Check Bigha Auto-Splitter
+      const splitAcrossBigha = document.getElementById('bighaSplitCheckbox').checked;
+      if (splitAcrossBigha) {
+        const crops = getCropsForPeriod(targetPeriod);
+        const totalBigha = crops.reduce((acc, c) => acc + c.bigha, 0);
+        if (totalBigha <= 0) {
+          showToast('No active crops with Bigha allocated to split!', 'error');
+          return;
+        }
+        crops.forEach((c, idx) => {
+          const shareAmt = Math.round(amount * (c.bigha / totalBigha));
+          if (shareAmt > 0) {
+            appState.transactions.push({
+              id: 'tx_' + Date.now() + '_' + idx,
+              type: 'expense',
+              season: c.season,
+              cropId: c.id,
+              category: currentKharchaCat,
+              title: `${titleText} (${c.bigha}/${totalBigha} Bigha Split)`,
+              amount: shareAmt,
+              date: getTodayFormatted(),
+              paymentStatus
+            });
+          }
+        });
+        showToast(`Split ${formatINR(amount)} across ${crops.length} crops by Bigha!`, 'success');
+      } else {
+        const cropId = document.getElementById('kharchaCropSelect').value;
+        const crop = appState.crops.find(c => c.id === cropId);
+        appState.transactions.push({
+          id: 'tx_' + Date.now(),
+          type: 'expense',
+          season: crop ? crop.season : targetPeriod,
+          cropId,
+          category: currentKharchaCat,
+          title: titleText,
+          amount: Math.round(amount),
+          date: getTodayFormatted(),
+          paymentStatus
+        });
+        showToast(`Saved ${formatINR(amount)} kharcha on ${crop ? crop.hindiName : 'Crop'}!`, 'success');
+      }
+
+      document.getElementById('directExpenseAmount').value = '';
+      document.getElementById('directExpenseNote').value = '';
+      saveState();
+      closeModal('kharchaModal');
+      renderDashboard();
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. ACTION 2: "+ BIKRI" MANDI SALE & UDHAAR LOGIC
+    // -------------------------------------------------------------------------
+    function prepareBikriModal() {
+      const select = document.getElementById('bikriCropSelect');
+      // Show all crops that have remaining stock (or all crops so user can see stock)
+      select.innerHTML = appState.crops.map(c => {
+        const rem = Math.max(0, +(c.harvestedQuintals - c.soldQuintals).toFixed(2));
+        return `<option value="${c.id}">${c.icon} ${c.name} (${c.hindiName}) — ${rem} Qtl in Godam [${c.season}]</option>`;
+      }).join('');
+
+      if (appState.selectedCropId !== 'ALL') {
+        select.value = appState.selectedCropId;
+      }
+      document.getElementById('bikriQty').value = '';
+      document.getElementById('bikriRate').value = '';
+      document.getElementById('bikriDeduction').value = '0';
+      document.getElementById('bikriReceived').value = '';
+      document.getElementById('bikriBuyer').value = '';
+      updateBikriCropInfo();
+    }
+
+    function updateBikriCropInfo() {
+      const cropId = document.getElementById('bikriCropSelect').value;
+      const m = getCropMetrics(cropId);
+      if (m) {
+        document.getElementById('bikriAvailStockHint').textContent =
+          `Available in Godam: ${m.remainingStock} Quintals (Total Harvested: ${m.crop.harvestedQuintals} Qtl)`;
+      }
+      recalcBikriPreview();
+    }
+
+    function recalcBikriPreview() {
+      const qty = parseFloat(document.getElementById('bikriQty').value) || 0;
+      const rate = parseFloat(document.getElementById('bikriRate').value) || 0;
+      const ded = parseFloat(document.getElementById('bikriDeduction').value) || 0;
+      const gross = qty * rate;
+      const net = Math.max(0, gross - ded);
+
+      const recInput = document.getElementById('bikriReceived');
+      const rec = recInput.value === '' ? 0 : (parseFloat(recInput.value) || 0);
+      const udhaar = Math.max(0, net - rec);
+
+      document.getElementById('bikriGrossDisp').textContent = formatINR(gross);
+      document.getElementById('bikriNetDisp').textContent = formatINR(net);
+      document.getElementById('bikriUdhaarDisp').textContent = formatINR(udhaar);
+    }
+
+    function submitBikri(e) {
+      e.preventDefault();
+      const cropId = document.getElementById('bikriCropSelect').value;
+      const m = getCropMetrics(cropId);
+      const qty = parseFloat(document.getElementById('bikriQty').value) || 0;
+      const rate = parseFloat(document.getElementById('bikriRate').value) || 0;
+      const ded = parseFloat(document.getElementById('bikriDeduction').value) || 0;
+      const rec = parseFloat(document.getElementById('bikriReceived').value) || 0;
+      const buyer = document.getElementById('bikriBuyer').value.trim();
+
+      if (qty <= 0 || rate <= 0) {
+        showToast('Please enter valid Quintals and Mandi Rate', 'error');
+        return;
+      }
+      if (qty > m.remainingStock) {
+        showToast(`Only ${m.remainingStock} Quintals available in Godam! Record harvest first if needed.`, 'error');
+        return;
+      }
+
+      const gross = Math.round(qty * rate);
+      const net = Math.max(0, Math.round(gross - ded));
+      const udhaar = Math.max(0, Math.round(net - rec));
+
+      // Deduct sold Quintals from crop warehouse stock
+      m.crop.soldQuintals = +(m.crop.soldQuintals + qty).toFixed(2);
+
+      appState.transactions.push({
+        id: 'tx_' + Date.now(),
+        type: 'sale',
+        season: m.crop.season,
+        cropId: m.crop.id,
+        title: `Mandi Bikri - ${qty} Qtl @ ₹${rate.toLocaleString('en-IN')}/Qtl`,
+        qtyQuintals: qty,
+        ratePerQuintal: rate,
+        grossAmount: gross,
+        deductions: ded,
+        netPayable: net,
+        receivedAmount: rec,
+        pendingUdhaar: udhaar,
+        buyer: buyer || 'Local Mandi Vyapari',
+        date: getTodayFormatted()
+      });
+
+      saveState();
+      closeModal('bikriModal');
+      renderDashboard();
+      showToast(
+        udhaar > 0
+          ? `Bikri saved! ${formatINR(rec)} received, ${formatINR(udhaar)} Udhaar logged.`
+          : `Bikri saved! Full ${formatINR(net)} received.`,
+        'success'
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. ACTION 3: "+ OLD STOCK" MID-SEASON ONBOARDING WIZARD
+    // -------------------------------------------------------------------------
+    function prepareOldStockModal() {
+      const select = document.getElementById('oldStockCropChoice');
+      let html = appState.crops.map(c =>
+        `<option value="${c.id}">${c.icon} ${c.name} (${c.hindiName}) — ${c.season}</option>`
+      ).join('');
+      html += `<option value="__NEW__">➕ Add New Harvested Crop (Nayi Fasal)</option>`;
+      select.innerHTML = html;
+      document.getElementById('oldStockQty').value = '';
+      document.getElementById('oldStockCost').value = '';
+      toggleOldStockNewCropFields();
+    }
+
+    function toggleOldStockNewCropFields() {
+      const val = document.getElementById('oldStockCropChoice').value;
+      document.getElementById('oldStockNewFields').classList.toggle('hidden', val !== '__NEW__');
+    }
+
+    function submitOldStock(e) {
+      e.preventDefault();
+      const choice = document.getElementById('oldStockCropChoice').value;
+      const qty = parseFloat(document.getElementById('oldStockQty').value) || 0;
+      const pastCost = parseFloat(document.getElementById('oldStockCost').value) || 0;
+
+      if (qty <= 0) {
+        showToast('Please enter Opening Stock in Quintals', 'error');
+        return;
+      }
+
+      let targetCrop = null;
+
+      if (choice === '__NEW__') {
+        const en = document.getElementById('oldNewCropEn').value.trim();
+        const hi = document.getElementById('oldNewCropHi').value.trim();
+        const season = document.getElementById('oldNewCropSeason').value;
+        if (!en || !hi) {
+          showToast('Please enter both English and Hindi crop names', 'error');
+          return;
+        }
+        targetCrop = {
+          id: 'crop_' + Date.now(),
+          name: en,
+          hindiName: hi,
+          icon: '🌾',
+          season,
+          bigha: 0,
+          harvestedQuintals: qty,
+          soldQuintals: 0,
+          color: '#0d9488'
+        };
+        appState.crops.push(targetCrop);
+      } else {
+        targetCrop = appState.crops.find(c => c.id === choice);
+        if (targetCrop) {
+          targetCrop.harvestedQuintals = +(targetCrop.harvestedQuintals + qty).toFixed(2);
+        }
+      }
+
+      if (targetCrop && pastCost > 0) {
+        appState.transactions.push({
+          id: 'tx_' + Date.now(),
+          type: 'expense',
+          season: targetCrop.season,
+          cropId: targetCrop.id,
+          category: 'Old Lagat',
+          title: `Opening Past Lagat (Mid-Season Onboarding)`,
+          amount: Math.round(pastCost),
+          date: getTodayFormatted(),
+          paymentStatus: 'Paid'
+        });
+      }
+
+      saveState();
+      closeModal('oldStockModal');
+      renderDashboard();
+      showToast(`Added ${qty} Quintals of ${targetCrop.hindiName} to Godam!`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. ADD NEW CROP & HARVEST & UDHAAR SETTLEMENT HANDLERS
+    // -------------------------------------------------------------------------
+    function prepareAddCropModal() {
+      const defaultSeason = appState.selectedPeriod === 'FY 2026-27' ? 'Rabi 2026-27' : appState.selectedPeriod;
+      document.getElementById('newCropSeason').value = defaultSeason;
+      document.getElementById('newCropName').value = '';
+      document.getElementById('newCropHindi').value = '';
+      updateAvailableLandHint();
+    }
+
+    function fillCropSuggestion(en, hi) {
+      document.getElementById('newCropName').value = en;
+      document.getElementById('newCropHindi').value = hi;
+    }
+
+    function updateAvailableLandHint() {
+      const season = document.getElementById('newCropSeason').value;
+      const used = getCropsForPeriod(season).reduce((sum, c) => sum + c.bigha, 0);
+      const avail = Math.max(0, +(appState.totalLandBigha - used).toFixed(2));
+      document.getElementById('newCropLandHint').textContent =
+        `Available Khali Zameen in ${season}: ${avail} Bigha (Total: ${appState.totalLandBigha} Bigha)`;
+      document.getElementById('newCropBigha').value = avail > 0 ? Math.min(2, avail) : 1;
+    }
+
+    function submitNewCrop(e) {
+      e.preventDefault();
+      const name = document.getElementById('newCropName').value.trim();
+      const hindiName = document.getElementById('newCropHindi').value.trim();
+      const season = document.getElementById('newCropSeason').value;
+      const bigha = parseFloat(document.getElementById('newCropBigha').value) || 0;
+
+      const used = getCropsForPeriod(season).reduce((sum, c) => sum + c.bigha, 0);
+      const avail = +(appState.totalLandBigha - used).toFixed(2);
+
+      if (bigha > avail) {
+        showToast(`Only ${avail} Bigha Khali Zameen available in ${season}!`, 'error');
+        return;
+      }
+
+      const iconMap = { onion: '🧅', pyaz: '🧅', chickpea: '🫘', chana: '🫘', mustard: '🌼', sarson: '🌼', potato: '🥔', aloo: '🥔' };
+      const icon = iconMap[name.toLowerCase()] || iconMap[hindiName.toLowerCase()] || '🌿';
+      const palette = ['#059669', '#ea580c', '#4f46e5', '#db2777', '#0891b2'];
+
+      const newCrop = {
+        id: 'crop_' + Date.now(),
+        name,
+        hindiName,
+        icon,
+        season,
+        bigha,
+        harvestedQuintals: 0,
+        soldQuintals: 0,
+        color: palette[appState.crops.length % palette.length]
+      };
+
+      appState.crops.push(newCrop);
+      appState.selectedPeriod = season;
+      appState.selectedCropId = newCrop.id;
+
+      saveState();
+      closeModal('addCropModal');
+      renderDashboard();
+      showToast(`${name} (${hindiName}) added with ${bigha} Bigha!`, 'success');
+    }
+
+    function openHarvestModal(cropId) {
+      const crop = appState.crops.find(c => c.id === cropId);
+      if (!crop) return;
+      document.getElementById('harvestCropId').value = cropId;
+      document.getElementById('harvestCropTitle').textContent = `${crop.icon} ${crop.name} (${crop.hindiName}) • Current: ${crop.harvestedQuintals - crop.soldQuintals} Qtl`;
+      document.getElementById('harvestQtyInput').value = '';
+      openModal('harvestModal');
+    }
+
+    function submitHarvestEntry(e) {
+      e.preventDefault();
+      const cropId = document.getElementById('harvestCropId').value;
+      const qty = parseFloat(document.getElementById('harvestQtyInput').value) || 0;
+      const crop = appState.crops.find(c => c.id === cropId);
+      if (!crop || qty <= 0) return;
+
+      crop.harvestedQuintals = +(crop.harvestedQuintals + qty).toFixed(2);
+      saveState();
+      closeModal('harvestModal');
+      renderDashboard();
+      showToast(`Added ${qty} Quintals of ${crop.hindiName} to Godam!`, 'success');
+    }
+
+    function prepareUdhaarModal() {
+      const container = document.getElementById('udhaarListContainer');
+      const udhaarSales = appState.transactions.filter(t => t.type === 'sale' && t.pendingUdhaar > 0);
+      const udhaarExpenses = appState.transactions.filter(t => t.type === 'expense' && t.paymentStatus === 'Udhaar');
+
+      if (udhaarSales.length === 0 && udhaarExpenses.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-sm font-bold text-slate-500">🎉 Koi Udhaar baaki nahi hai! Sab hisaab clear hai.</div>`;
+        return;
+      }
+
+      let html = '';
+      udhaarSales.forEach(t => {
+        const crop = appState.crops.find(c => c.id === t.cropId);
+        html += `
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 space-y-2">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase bg-amber-200 text-amber-950 px-2 py-0.5 rounded">Mandi Udhaar Receivable</span>
+                <h4 class="text-sm font-extrabold text-slate-900 mt-1">${t.buyer}</h4>
+                <p class="text-xs text-slate-600">${crop ? crop.hindiName : ''} • ${t.title} (${t.date})</p>
+              </div>
+              <div class="text-right">
+                <div class="text-base font-extrabold text-amber-900">${formatINR(t.pendingUdhaar)}</div>
+                <div class="text-[10px] text-slate-500">Baaki Lena</div>
+              </div>
+            </div>
+            <button onclick="settleUdhaarTx('${t.id}')" class="w-full bg-kisan-600 hover:bg-kisan-700 text-white font-extrabold text-xs py-2.5 rounded-xl shadow-xs">
+              ✓ Full Payment Received (${formatINR(t.pendingUdhaar)})
+            </button>
+          </div>
+        `;
+      });
+
+      udhaarExpenses.forEach(t => {
+        html += `
+          <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 space-y-2">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase bg-rose-200 text-rose-950 px-2 py-0.5 rounded">Dena Baaki (Vendor Udhaar)</span>
+                <h4 class="text-sm font-extrabold text-slate-900 mt-1">${t.title}</h4>
+              </div>
+              <div class="text-base font-extrabold text-rose-800">${formatINR(t.amount)}</div>
+            </div>
+            <button onclick="markExpensePaid('${t.id}')" class="w-full bg-slate-800 text-white font-extrabold text-xs py-2 rounded-xl">
+              ✓ Mark Paid Now
+            </button>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function settleUdhaarTx(txId) {
+      const tx = appState.transactions.find(t => t.id === txId);
+      if (!tx) return;
+      const amt = tx.pendingUdhaar;
+      tx.receivedAmount += amt;
+      tx.pendingUdhaar = 0;
+      saveState();
+      renderDashboard();
+      if (!document.getElementById('udhaarModal').classList.contains('hidden')) {
+        prepareUdhaarModal();
+      }
+      showToast(`Received ${formatINR(amt)} from ${tx.buyer}!`, 'success');
+    }
+
+    function markExpensePaid(txId) {
+      const tx = appState.transactions.find(t => t.id === txId);
+      if (!tx) return;
+      tx.paymentStatus = 'Paid';
+      saveState();
+      renderDashboard();
+      if (!document.getElementById('udhaarModal').classList.contains('hidden')) {
+        prepareUdhaarModal();
+      }
+      showToast(`Marked ${formatINR(tx.amount)} vendor expense as Paid!`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. ACTION 4: "ASK HISAAB" CONVERSATIONAL QUERY ENGINE
+    // -------------------------------------------------------------------------
+    function askCropSummary(cropHindiName) {
+      openModal('askHisaabModal');
+      askQuery(`${cropHindiName} ka poora hisaab batao`);
+    }
+
+    function handleChatFormSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatQueryInput');
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = '';
+      askQuery(q);
+    }
+
+    function askQuery(queryText) {
+      const chatBox = document.getElementById('chatMessagesContainer');
+
+      // Append User Bubble
+      const userBubble = document.createElement('div');
+      userBubble.className = 'flex justify-end animate-fade-in';
+      userBubble.innerHTML = `
+        <div class="bg-kisan-700 text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs font-bold max-w-[82%] shadow-xs">
+          ${escapeHtml(queryText)}
+        </div>
+      `;
+      chatBox.appendChild(userBubble);
+
+      // Generate Dynamic Structured Card Response from Live State
+      const responseHtml = buildHisaabResponseCard(queryText);
+      const botBubble = document.createElement('div');
+      botBubble.className = 'animate-fade-in';
+      botBubble.innerHTML = responseHtml;
+      chatBox.appendChild(botBubble);
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function buildHisaabResponseCard(rawQuery) {
+      const q = rawQuery.toLowerCase();
+
+      // 1. Check if asking about Store / Urea / DAP / Diesel
+      if (q.includes('urea') || q.includes('dap') || q.includes('diesel') || q.includes('store') || q.includes('godam stock')) {
+        const s = appState.store;
+        const totalStoreVal = (s.Urea.qty * s.Urea.avgCost) + (s.DAP.qty * s.DAP.avgCost) + (s.Diesel.qty * s.Diesel.avgCost);
+        const khadExpenses = appState.transactions
+          .filter(t => t.type === 'expense' && (t.category === 'Urea/Khad' || t.category === 'Diesel/Machinery'))
+          .reduce((sum, t) => sum + t.amount, 0);
+
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5 text-xs">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span class="font-extrabold text-slate-900 text-sm">🏚️ Godam Store & Fuel Hisaab</span>
+              <span class="bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-md">Live Stock</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                <div class="text-slate-500 font-bold">🧪 Urea</div>
+                <div class="font-extrabold text-slate-900 text-sm">${s.Urea.qty} Bags</div>
+                <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.Urea.avgCost)}/bag</div>
+              </div>
+              <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                <div class="text-slate-500 font-bold">🟣 DAP</div>
+                <div class="font-extrabold text-slate-900 text-sm">${s.DAP.qty} Bags</div>
+                <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.DAP.avgCost)}/bag</div>
+              </div>
+              <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                <div class="text-slate-500 font-bold">⛽ Diesel</div>
+                <div class="font-extrabold text-slate-900 text-sm">${s.Diesel.qty} L</div>
+                <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.Diesel.avgCost)}/L</div>
+              </div>
+            </div>
+            <div class="bg-slate-900 text-white rounded-xl p-2.5 space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-300">Godam Stock Value:</span>
+                <strong class="text-amber-300">${formatINR(totalStoreVal)}</strong>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-300">Khet Mein Khad + Tractor Kharcha:</span>
+                <strong class="text-rose-300">${formatINR(khadExpenses)}</strong>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 2. Check if asking about Mandi Udhaar
+      if (q.includes('udhaar') || q.includes('udhar') || q.includes('baaki') || q.includes('vyapari') || q.includes('mandi')) {
+        const pendingSales = appState.transactions.filter(t => t.type === 'sale' && t.pendingUdhaar > 0);
+        const totalUdhaar = pendingSales.reduce((sum, t) => sum + t.pendingUdhaar, 0);
+
+        return `
+          <div class="bg-white border border-amber-300 rounded-2xl p-3.5 shadow-sm space-y-2.5 text-xs">
+            <div class="flex items-center justify-between border-b border-amber-100 pb-2">
+              <span class="font-extrabold text-amber-950 text-sm">⏳ Mandi Udhaar Summary</span>
+              <span class="font-extrabold text-amber-800 text-sm">${formatINR(totalUdhaar)}</span>
+            </div>
+            ${pendingSales.length === 0 ? `
+              <p class="text-emerald-700 font-bold">Sabhi Mandiyon se poora paisa aa chuka hai! Koi Udhaar baaki nahi hai.</p>
+            ` : pendingSales.map(t => {
+              const crop = appState.crops.find(c => c.id === t.cropId);
+              return `
+                <div class="bg-amber-50 p-2.5 rounded-xl border border-amber-200 flex justify-between items-center">
+                  <div>
+                    <div class="font-extrabold text-slate-900">${t.buyer}</div>
+                    <div class="text-[11px] text-slate-600">${crop ? crop.hindiName : ''} • ${t.date}</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="font-extrabold text-amber-900">${formatINR(t.pendingUdhaar)}</div>
+                    <button onclick="settleUdhaarTx('${t.id}'); askQuery('Kitna Mandi Udhaar baaki hai?')" class="text-[10px] font-extrabold text-kisan-700 underline">Receive Now</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      // 3. Match a specific crop (Garlic/Lahsun, Wheat/Gehun, Soybean, Maize/Makka, or any user-added crop)
+      const matchedCrop = appState.crops.find(c =>
+        q.includes(c.name.toLowerCase()) || q.includes(c.hindiName.toLowerCase())
+      );
+
+      if (matchedCrop) {
+        const m = getCropMetrics(matchedCrop.id);
+        const catEntries = Object.entries(m.categoryBreakdown);
+        const mazdoorTotal = m.categoryBreakdown['Mazdoor'] || 0;
+
+        return `
+          <div class="bg-white border border-kisan-200 rounded-2xl p-3.5 shadow-sm space-y-2.5 text-xs">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div>
+                <h4 class="font-extrabold text-slate-900 text-sm">${matchedCrop.icon} ${matchedCrop.name} (${matchedCrop.hindiName}) Hisaab</h4>
+                <span class="text-[11px] text-slate-500">${matchedCrop.season} • ${matchedCrop.bigha} Bigha</span>
+              </div>
+              <span class="px-2 py-1 rounded-lg font-extrabold ${m.netProfit >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                ${m.netProfit >= 0 ? 'Munafa' : 'Lagat'}: ${formatINR(m.netProfit)}
+              </span>
+            </div>
+
+            <!-- Lagat Breakdown -->
+            <div class="space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <div class="font-extrabold text-slate-700 mb-1">Lagat (Expense) Breakdown:</div>
+              ${catEntries.length === 0 ? '<div class="text-slate-400">Abhi koi kharcha nahi likha hai.</div>' :
+                catEntries.map(([cat, amt]) => `
+                  <div class="flex justify-between text-slate-700">
+                    <span>• ${cat}:</span>
+                    <strong>${formatINR(amt)}</strong>
+                  </div>
+                `).join('')
+              }
+              <div class="border-t border-slate-200 pt-1 mt-1 flex justify-between font-extrabold text-rose-700">
+                <span>Kul Lagat (Total Expense):</span>
+                <span>${formatINR(m.totalExpense)}</span>
+              </div>
+            </div>
+
+            <!-- Stock & Bikri -->
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-amber-50 p-2 rounded-xl border border-amber-200">
+                <span class="text-[10px] font-bold text-amber-900 block">Upaj & Godam Stock</span>
+                <span class="font-extrabold text-slate-900">Sold: ${matchedCrop.soldQuintals} Qtl</span>
+                <span class="block text-[11px] font-bold text-amber-800">Baaki: ${m.remainingStock} Qtl</span>
+              </div>
+              <div class="bg-kisan-50 p-2 rounded-xl border border-kisan-200">
+                <span class="text-[10px] font-bold text-kisan-900 block">Mandi Kamai</span>
+                <span class="font-extrabold text-kisan-800 text-sm">${formatINR(m.totalRevenue)}</span>
+                ${m.pendingUdhaar > 0 ? `<span class="block text-[10px] font-bold text-amber-800">Udhaar: ${formatINR(m.pendingUdhaar)}</span>` : `<span class="block text-[10px] text-kisan-700">Full Received</span>`}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 4. Default Full Farm Roll-up Summary
+      const allMetrics = appState.crops.map(c => getCropMetrics(c.id));
+      const totalExp = allMetrics.reduce((s, m) => s + m.totalExpense, 0);
+      const totalRev = allMetrics.reduce((s, m) => s + m.totalRevenue, 0);
+      const totalUdhaar = allMetrics.reduce((s, m) => s + m.pendingUdhaar, 0);
+      const net = totalRev - totalExp;
+
+      return `
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5 text-xs">
+          <div class="font-extrabold text-slate-900 text-sm border-b border-slate-100 pb-1.5">
+            📊 Sampoorna Kheti Hisaab (FY 2026-27)
+          </div>
+          <div class="space-y-1.5">
+            ${allMetrics.map(m => `
+              <div class="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span class="font-bold">${m.crop.icon} ${m.crop.hindiName} (${m.remainingStock} Qtl stock)</span>
+                <span class="font-extrabold ${m.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatINR(m.netProfit)}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="bg-slate-900 text-white p-2.5 rounded-xl space-y-1">
+            <div class="flex justify-between"><span>Kul Kharcha:</span><strong class="text-rose-300">${formatINR(totalExp)}</strong></div>
+            <div class="flex justify-between"><span>Kul Bikri:</span><strong class="text-emerald-300">${formatINR(totalRev)}</strong></div>
+            <div class="flex justify-between"><span>Mandi Udhaar Baaki:</span><strong class="text-amber-300">${formatINR(totalUdhaar)}</strong></div>
+            <div class="flex justify-between border-t border-slate-700 pt-1"><span>Shuddh Munafa:</span><strong class="text-white text-sm">${formatINR(net)}</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. INITIALIZATION ON WINDOW LOAD
+    // -------------------------------------------------------------------------
+    window.onload = function () {
+      renderDashboard();
+    };
+  </script>
+</body>
+</html>

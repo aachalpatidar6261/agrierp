@@ -1,0 +1,271 @@
+/* ==========================================================================
+   Kisan Khata (FarmLedger) — Uniform Design System & UI Tokens
+   Ensures consistent spacing, radii, typography, cards, tabs, and controls
+   across every distributed tab and sub-view.
+   ========================================================================== */
+
+:root {
+  --kk-bg-page: #f2f5f3;
+  --kk-bg-surface: #ffffff;
+  --kk-bg-subtle: #f8faf9;
+  --kk-border: #e2e8f0;
+  --kk-border-strong: #cbd5e1;
+
+  --kk-text-primary: #0f172a;
+  --kk-text-secondary: #475569;
+  --kk-text-muted: #64748b;
+
+  --kk-brand-50: #f2f8f4;
+  --kk-brand-100: #dfeee4;
+  --kk-brand-200: #c0ddcb;
+  --kk-brand-600: #1f6336;
+  --kk-brand-700: #174d2a;
+  --kk-brand-800: #123d22;
+
+  --kk-radius-card: 1rem;      /* 16px */
+  --kk-radius-control: 0.75rem;/* 12px */
+  --kk-radius-pill: 9999px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  background-color: var(--kk-bg-page);
+  color: var(--kk-text-primary);
+  -webkit-tap-highlight-color: transparent;
+  margin: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Uniform Surface Cards */
+.kk-card {
+  background-color: var(--kk-bg-surface);
+  border: 1px solid var(--kk-border);
+  border-radius: var(--kk-radius-card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.kk-card-interactive {
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.kk-card-interactive:hover {
+  border-color: var(--kk-border-strong);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+/* Uniform KPI Tile */
+.kk-kpi {
+  background-color: var(--kk-bg-surface);
+  border: 1px solid var(--kk-border);
+  border-radius: var(--kk-radius-card);
+  padding: 0.875rem 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 5.5rem;
+}
+
+/* Uniform Form Controls */
+.kk-label {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--kk-text-secondary);
+  margin-bottom: 0.375rem;
+}
+
+.kk-input,
+.kk-select {
+  width: 100%;
+  background-color: var(--kk-bg-subtle);
+  border: 1px solid var(--kk-border-strong);
+  border-radius: var(--kk-radius-control);
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--kk-text-primary);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kk-input:focus,
+.kk-select:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: var(--kk-brand-600);
+  box-shadow: 0 0 0 3px rgba(31, 99, 54, 0.14);
+}
+
+.kk-select:disabled,
+.kk-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Uniform Buttons */
+.kk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: var(--kk-radius-control);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  border: 1px solid transparent;
+  user-select: none;
+}
+.kk-btn:active {
+  transform: scale(0.97);
+}
+
+.kk-btn-sm {
+  height: 2.125rem;
+  padding: 0 0.75rem;
+  font-size: 0.75rem;
+}
+
+.kk-btn-md {
+  height: 2.5rem;
+  padding: 0 1rem;
+  font-size: 0.8125rem;
+}
+
+.kk-btn-lg {
+  height: 3rem;
+  padding: 0 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.kk-btn-primary {
+  background-color: var(--kk-brand-600);
+  color: #ffffff;
+}
+.kk-btn-primary:hover {
+  background-color: var(--kk-brand-700);
+}
+
+.kk-btn-danger {
+  background-color: #e11d48;
+  color: #ffffff;
+}
+.kk-btn-danger:hover {
+  background-color: #be123c;
+}
+
+.kk-btn-amber {
+  background-color: #f59e0b;
+  color: #0f172a;
+}
+.kk-btn-amber:hover {
+  background-color: #fbbf24;
+}
+
+.kk-btn-dark {
+  background-color: #0f172a;
+  color: #fcd34d;
+}
+.kk-btn-dark:hover {
+  background-color: #1e293b;
+}
+
+.kk-btn-ghost {
+  background-color: #f1f5f9;
+  color: #1e293b;
+  border-color: var(--kk-border);
+}
+.kk-btn-ghost:hover {
+  background-color: #e2e8f0;
+}
+
+/* Uniform Distributed Navigation Tabs */
+.kk-tab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--kk-radius-control);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--kk-text-secondary);
+  background-color: transparent;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.kk-tab-btn:hover {
+  background-color: #f1f5f9;
+  color: var(--kk-text-primary);
+}
+
+.kk-tab-btn.is-active {
+  background-color: var(--kk-brand-50);
+  color: var(--kk-brand-700);
+  border-color: var(--kk-brand-200);
+  box-shadow: 0 1px 2px rgba(23, 77, 42, 0.08);
+}
+
+/* Uniform Segmented Sub-Tabs */
+.kk-segmented {
+  display: grid;
+  gap: 0.375rem;
+  background-color: #f1f5f9;
+  border: 1px solid var(--kk-border);
+  border-radius: 0.875rem;
+  padding: 0.25rem;
+}
+
+.kk-seg-btn {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--kk-text-secondary);
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+}
+
+.kk-seg-btn.is-active {
+  background-color: #ffffff;
+  color: var(--kk-text-primary);
+  border-color: var(--kk-border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+/* Animations */
+@keyframes kkSlideUp {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-kk-panel {
+  animation: kkSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes kkFadeIn {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-kk-fade {
+  animation: kkFadeIn 0.16s ease-out forwards;
+}

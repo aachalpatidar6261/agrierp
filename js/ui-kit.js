@@ -1,0 +1,213 @@
+/* ==========================================================================
+   Kisan Khata (FarmLedger) — Uniform UI Kit & Shared Render Primitives
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  const KK = (global.KisanKhata = global.KisanKhata || {});
+
+  function formatINR(num) {
+    const val = Math.round(Number(num) || 0);
+    const isNeg = val < 0;
+    const absStr = Math.abs(val).toLocaleString('en-IN');
+    return (isNeg ? '-₹' : '₹') + absStr;
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[m]));
+  }
+
+  function getTodayFormatted() {
+    return '14 Dec 2026';
+  }
+
+  function showToast(message, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    const styleMap = {
+      success: 'bg-slate-900 text-emerald-300 border-emerald-500',
+      error: 'bg-rose-900 text-white border-rose-400',
+      info: 'bg-slate-900 text-amber-300 border-amber-400'
+    };
+    toast.className = `${styleMap[type] || styleMap.success} border-l-4 px-4 py-3 rounded-2xl shadow-xl text-xs font-extrabold flex items-center justify-between gap-2 animate-kk-fade pointer-events-auto`;
+    toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.22s ease';
+      setTimeout(() => toast.remove(), 240);
+    }, 3000);
+  }
+
+  // Uniform Tab Header across all 6 distributed tabs
+  function renderTabHeader({ icon, title, subtitle, actionsHtml = '' }) {
+    return `
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200/90">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-kisan-50 border border-kisan-200 flex items-center justify-center text-xl shrink-0">
+            ${icon}
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight">${escapeHtml(title)}</h2>
+            <p class="text-xs text-slate-500 font-medium truncate mt-0.5">${escapeHtml(subtitle)}</p>
+          </div>
+        </div>
+        ${actionsHtml ? `<div class="flex items-center gap-2 flex-wrap shrink-0">${actionsHtml}</div>` : ''}
+      </div>
+    `;
+  }
+
+  // Uniform KPI Tile across all tabs
+  function renderKpiCard({ label, sublabel, value, tone = 'neutral', badge = '', onClick = '' }) {
+    const toneMap = {
+      neutral: {
+        card: 'bg-white border-slate-200',
+        label: 'text-slate-600',
+        dot: 'bg-slate-400',
+        val: 'text-slate-900'
+      },
+      rose: {
+        card: 'bg-white border-rose-200/80',
+        label: 'text-rose-700',
+        dot: 'bg-rose-500',
+        val: 'text-rose-700'
+      },
+      green: {
+        card: 'bg-white border-kisan-200/80',
+        label: 'text-kisan-700',
+        dot: 'bg-kisan-500',
+        val: 'text-kisan-700'
+      },
+      profit: {
+        card: 'bg-emerald-50 border-emerald-300',
+        label: 'text-emerald-800',
+        dot: 'bg-emerald-500',
+        val: 'text-emerald-800'
+      },
+      loss: {
+        card: 'bg-rose-50 border-rose-300',
+        label: 'text-rose-800',
+        dot: 'bg-rose-500',
+        val: 'text-rose-800'
+      },
+      amber: {
+        card: 'bg-amber-50 border-amber-300',
+        label: 'text-amber-900',
+        dot: 'bg-amber-500',
+        val: 'text-amber-900'
+      }
+    };
+
+    const t = toneMap[tone] || toneMap.neutral;
+    const clickableCls = onClick ? 'cursor-pointer hover:shadow-md active:scale-[0.99] transition' : '';
+    const clickAttr = onClick ? `onclick="${onClick}"` : '';
+
+    return `
+      <div ${clickAttr} class="kk-kpi ${t.card} ${clickableCls}">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider ${t.label} flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full ${t.dot} shrink-0"></span>
+            <span class="truncate">${escapeHtml(label)}</span>
+          </div>
+          ${badge ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/80 border border-slate-200 text-slate-700 shrink-0">${escapeHtml(badge)}</span>` : ''}
+        </div>
+        <div class="mt-2">
+          <div class="text-lg sm:text-xl font-extrabold tabular-nums tracking-tight ${t.val}">${escapeHtml(value)}</div>
+          <div class="text-[11px] text-slate-500 font-medium mt-0.5">${escapeHtml(sublabel)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderEmptyState({ icon = '🌾', title, subtitle, actionHtml = '' }) {
+    return `
+      <div class="kk-card p-8 text-center space-y-3">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-2xl mx-auto">
+          ${icon}
+        </div>
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(title)}</h3>
+          <p class="text-xs text-slate-500 mt-1">${escapeHtml(subtitle)}</p>
+        </div>
+        ${actionHtml ? `<div class="pt-1">${actionHtml}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function renderTransactionRow(t, crop) {
+    const cropBadge = crop ? `${crop.icon} ${crop.hindiName}` : '🏚️ Godam Store';
+
+    if (t.type === 'sale') {
+      return `
+        <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[11px] font-extrabold bg-kisan-50 text-kisan-800 border border-kisan-200 px-2 py-0.5 rounded-lg">${cropBadge}</span>
+              <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">Mandi Bikri</span>
+              <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(t.date)}</span>
+            </div>
+            <div class="text-sm font-bold text-slate-900">${escapeHtml(t.title)}</div>
+            <div class="text-xs text-slate-500">${escapeHtml(t.buyer)} • Received: <strong class="text-slate-700">${formatINR(t.receivedAmount)}</strong></div>
+            ${
+              t.pendingUdhaar > 0
+                ? `<button onclick="KisanKhata.actions.settleUdhaar('${t.id}')" class="mt-1 kk-btn kk-btn-sm kk-btn-amber">
+                    ⏳ Udhaar ${formatINR(t.pendingUdhaar)} • Mark Received ✓
+                  </button>`
+                : ''
+            }
+          </div>
+          <div class="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
+            <div class="text-base font-extrabold tabular-nums text-kisan-700">+${formatINR(t.netPayable)}</div>
+            <div class="text-[11px] font-semibold text-slate-400">Net Payable</div>
+          </div>
+        </div>
+      `;
+    }
+
+    const isUdhaar = t.paymentStatus === 'Udhaar';
+    const typeLabel = t.type === 'store_purchase' ? 'Store Buy' : 'Field Lagat';
+    return `
+      <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
+        <div class="min-w-0 space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg">${cropBadge}</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-md">${escapeHtml(t.category)}</span>
+            <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(t.date)}</span>
+          </div>
+          <div class="text-sm font-bold text-slate-800">${escapeHtml(t.title)}</div>
+          ${
+            isUdhaar
+              ? `<button onclick="KisanKhata.actions.markExpensePaid('${t.id}')" class="mt-1 kk-btn kk-btn-sm kk-btn-amber">
+                  ⏳ Kiraya Udhaar • Mark Paid ✓
+                </button>`
+              : ''
+          }
+        </div>
+        <div class="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
+          <div class="text-base font-extrabold tabular-nums text-rose-700">-${formatINR(t.amount)}</div>
+          <div class="text-[11px] font-semibold text-slate-400">${typeLabel}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  KK.ui = {
+    formatINR,
+    escapeHtml,
+    getTodayFormatted,
+    showToast,
+    renderTabHeader,
+    renderKpiCard,
+    renderEmptyState,
+    renderTransactionRow
+  };
+})(window);
