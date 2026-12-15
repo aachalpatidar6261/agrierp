@@ -9,12 +9,13 @@
 
   function ensureWelcome() {
     if (chatMessages.length === 0) {
+      const name = KK.store.state.farmerName || 'Kisan';
       chatMessages.push({
         role: 'bot',
         html: `
           <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3.5 shadow-xs text-xs text-slate-700 space-y-1.5">
-            <div class="font-extrabold text-kisan-800 text-sm">Ram Ram Ramesh ji! 🙏</div>
-            <p>Main aapke <strong>Kisan Khata</strong> ka live hisaab bata sakta hoon. Upar diye gaye buttons dabayein ya neeche apna sawaal likhein (jaise: <em>"Lahsun ka poora hisaab batao"</em> ya <em>"Kitna Mandi Udhaar baaki hai?"</em>).</p>
+            <div class="font-extrabold text-kisan-800 text-sm">Namaste (${KK.ui.escapeHtml(name)})! 🙏</div>
+            <p>Main aapke <strong>Kisan Khata</strong> ka live hisaab bata sakta hoon. Upar diye gaye buttons dabayein ya neeche apna sawaal likhein (jaise: <em>"Total munafa"</em>, <em>"Urea aur Diesel stock"</em>, ya kisi bhi fasal ka naam).</p>
           </div>
         `
       });
@@ -42,17 +43,17 @@
             <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
               <div class="text-slate-500 font-bold">🧪 Urea</div>
               <div class="font-extrabold text-slate-900 text-sm">${s.Urea.qty} Bags</div>
-              <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.Urea.avgCost)}/bag</div>
+              <div class="text-[10px] text-slate-500">₹${Math.round(s.Urea.avgCost)}/bag</div>
             </div>
             <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
               <div class="text-slate-500 font-bold">🟣 DAP</div>
               <div class="font-extrabold text-slate-900 text-sm">${s.DAP.qty} Bags</div>
-              <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.DAP.avgCost)}/bag</div>
+              <div class="text-[10px] text-slate-500">₹${Math.round(s.DAP.avgCost)}/bag</div>
             </div>
             <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
               <div class="text-slate-500 font-bold">⛽ Diesel</div>
               <div class="font-extrabold text-slate-900 text-sm">${s.Diesel.qty} L</div>
-              <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.Diesel.avgCost)}/L</div>
+              <div class="text-[10px] text-slate-500">₹${Math.round(s.Diesel.avgCost)}/L</div>
             </div>
           </div>
           <div class="bg-slate-900 text-white rounded-xl p-2.5 space-y-1">
@@ -152,28 +153,33 @@
     }
 
     const allMetrics = store.state.crops.map((c) => store.getCropMetrics(c.id));
-    const totalExp = allMetrics.reduce((s, m) => s + m.totalExpense, 0);
-    const totalRev = allMetrics.reduce((s, m) => s + m.totalRevenue, 0);
-    const totalUdhaar = allMetrics.reduce((s, m) => s + m.pendingUdhaar, 0);
-    const net = totalRev - totalExp;
+    const fySummary = store.getPeriodSummary('FY 2026-27', 'ALL');
+    const totalExp = fySummary.sumKharcha;
+    const totalRev = fySummary.sumKamai;
+    const totalUdhaar = fySummary.sumUdhaar;
+    const net = fySummary.netMunafa;
 
     return `
       <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5 text-xs">
         <div class="font-extrabold text-slate-900 text-sm border-b border-slate-100 pb-1.5">
-          📊 Sampoorna Kheti Hisaab (FY 2026-27)
+          📊 Sampoorna Kheti Hisaab (${ui.escapeHtml(store.state.selectedPeriod)})
         </div>
-        <div class="space-y-1.5">
-          ${allMetrics
-            .map(
-              (m) => `
-              <div class="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
-                <span class="font-bold">${m.crop.icon} ${ui.escapeHtml(m.crop.hindiName)} (${m.remainingStock} Qtl stock)</span>
-                <span class="font-extrabold ${m.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${ui.formatINR(m.netProfit)}</span>
-              </div>
-            `
-            )
-            .join('')}
-        </div>
+        ${
+          allMetrics.length === 0
+            ? `<p class="text-slate-500">Abhi koi fasal ya khata entry nahi hai. Crops tab ya Record Entry se shuru karein.</p>`
+            : `<div class="space-y-1.5">
+                ${allMetrics
+                  .map(
+                    (m) => `
+                    <div class="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                      <span class="font-bold">${m.crop.icon} ${ui.escapeHtml(m.crop.hindiName)} (${m.remainingStock} Qtl stock)</span>
+                      <span class="font-extrabold ${m.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${ui.formatINR(m.netProfit)}</span>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>`
+        }
         <div class="bg-slate-900 text-white p-2.5 rounded-xl space-y-1">
           <div class="flex justify-between"><span>Kul Kharcha:</span><strong class="text-rose-300">${ui.formatINR(totalExp)}</strong></div>
           <div class="flex justify-between"><span>Kul Bikri:</span><strong class="text-emerald-300">${ui.formatINR(totalRev)}</strong></div>
@@ -221,12 +227,15 @@
       </div>
     `;
 
+    const cropPrompts = store.state.crops
+      .slice(0, 2)
+      .map((c) => `${c.icon} ${c.hindiName} ka poora hisaab batao`);
+
     const prompts = [
-      '🧄 Lahsun ka poora hisaab batao',
+      ...cropPrompts,
+      '📊 Sampoorna kheti hisaab batao',
       '🧪 Urea aur Diesel ka stock aur kharcha',
-      '⏳ Kitna Mandi Udhaar baaki hai?',
-      '🌾 Gehun ka munafa kya hai?',
-      '🌱 Soybean ka godam stock aur bikri'
+      '⏳ Kitna Mandi Udhaar baaki hai?'
     ];
 
     return `

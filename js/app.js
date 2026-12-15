@@ -42,12 +42,26 @@
     const period = store.state.selectedPeriod;
     const periodCrops = store.getCropsForPeriod(period);
 
+    const nameEl = document.getElementById('headerFarmerName');
+    const landEl = document.getElementById('headerTotalLand');
+    if (nameEl) nameEl.textContent = store.state.farmerName || 'My Farm';
+    if (landEl) landEl.textContent = store.state.totalLandBigha;
+
+    const syncBtn = document.getElementById('headerSyncStatusBtn');
+    if (syncBtn && KK.sync) {
+      const cfg = KK.sync.config;
+      syncBtn.textContent = cfg.cloudBackupEnabled
+        ? `☁️ ${cfg.lastSyncStatus || 'Cloud On'}`
+        : '💾 Local DB';
+    }
+
     const periodSelect = document.getElementById('globalPeriodFilter');
     if (periodSelect) periodSelect.value = period;
 
     if (
-      store.state.selectedCropId !== 'ALL' &&
-      !periodCrops.some((c) => c.id === store.state.selectedCropId)
+      !store.state.selectedCropId ||
+      (store.state.selectedCropId !== 'ALL' &&
+        !periodCrops.some((c) => c.id === store.state.selectedCropId))
     ) {
       store.state.selectedCropId = 'ALL';
       store.save();
@@ -61,7 +75,7 @@
       });
       html += `<option value="__ADD_NEW__">➕ Add New Crop (+ Nayi Fasal)</option>`;
       cropSelect.innerHTML = html;
-      cropSelect.value = store.state.selectedCropId;
+      cropSelect.value = store.state.selectedCropId || 'ALL';
     }
 
     const summary = store.getPeriodSummary();
@@ -152,6 +166,12 @@
       renderActiveTab();
     },
 
+    setBackupSubTab(subTab) {
+      KK.store.state.backupSubTab = subTab;
+      KK.store.save();
+      renderActiveTab();
+    },
+
     onPeriodChange(newPeriod) {
       KK.store.setPeriod(newPeriod);
       renderActiveTab();
@@ -194,7 +214,7 @@
       KK.store.resetDemo();
       syncHashFromTab('overview');
       renderActiveTab();
-      KK.ui.showToast('Demo data reset to Ramesh Patidar (10 Bigha)', 'info');
+      KK.ui.showToast('All farm data cleared to a clean slate.', 'info');
     }
   };
 
@@ -265,17 +285,197 @@
       this.closeHarvest();
       renderActiveTab();
       KK.ui.showToast(`Added ${qty} Quintals of ${res.crop.hindiName} to Godam!`, 'success');
+    },
+
+    openFarmSetup() {
+      document.getElementById('modalFarmName').value = KK.store.state.farmerName || 'My Farm';
+      document.getElementById('modalFarmLand').value = KK.store.state.totalLandBigha || 10;
+      document.getElementById('farmSetupModal').classList.remove('hidden');
+    },
+
+    closeFarmSetup() {
+      document.getElementById('farmSetupModal').classList.add('hidden');
+    },
+
+    submitFarmSetup(e) {
+      e.preventDefault();
+      const farmerName = document.getElementById('modalFarmName').value.trim() || 'My Farm';
+      const totalLandBigha = parseFloat(document.getElementById('modalFarmLand').value) || 10;
+      KK.store.updateFarmProfile({ farmerName, totalLandBigha });
+      this.closeFarmSetup();
+      renderActiveTab();
+      KK.ui.showToast(`Updated farm profile: ${farmerName} (${totalLandBigha} Bigha)`, 'success');
+    },
+
+    openDeleteTx(txId) {
+      const tx = KK.store.getTransactionById(txId);
+      if (!tx) return;
+      document.getElementById('modalDeleteTxId').value = tx.id;
+      document.getElementById('modalDeleteTxTitle').textContent = tx.title;
+      const amt = tx.type === 'sale' ? tx.netPayable : tx.amount;
+      document.getElementById('modalDeleteTxMeta').textContent =
+        `${tx.date} • ${KK.ui.formatINR(amt)} • ${tx.category || 'Mandi Bikri'}`;
+
+      const impact = KK.store.getDeleteImpactText(tx.id);
+      const impactBox = document.getElementById('modalDeleteImpactBox');
+      if (impact) {
+        impactBox.textContent = `⚠️ ${impact}`;
+        impactBox.classList.remove('hidden');
+      } else {
+        impactBox.classList.add('hidden');
+      }
+      document.getElementById('deleteTxModal').classList.remove('hidden');
+    },
+
+    closeDeleteTx() {
+      document.getElementById('deleteTxModal').classList.add('hidden');
+    },
+
+    confirmDeleteTx() {
+      const txId = document.getElementById('modalDeleteTxId').value;
+      const res = KK.store.deleteTransaction(txId);
+      if (!res.ok) return KK.ui.showToast(res.error, 'error');
+      this.closeDeleteTx();
+      renderActiveTab();
+      KK.ui.showToast(
+        res.impactNote ? `Entry deleted! ${res.impactNote}` : 'Entry deleted from Khata Bahi.',
+        'success'
+      );
+    },
+
+    openEditTx(txId) {
+      const tx = KK.store.getTransactionById(txId);
+      if (!tx) return;
+      document.getElementById('modalEditTxId').value = tx.id;
+      document.getElementById('modalEditTxType').value = tx.type;
+
+      const isSale = tx.type === 'sale';
+      document.getElementById('modalEditExpenseFields').classList.toggle('hidden', isSale);
+      document.getElementById('modalEditSaleFields').classList.toggle('hidden', !isSale);
+
+      if (isSale) {
+        document.getElementById('modalEditTxSubtitle').textContent = 'Edit Mandi Bikri entry';
+        document.getElementById('modalEditSaleQty').value = tx.qtyQuintals || 0;
+        document.getElementById('modalEditSaleRate').value = tx.ratePerQuintal || 0;
+        document.getElementById('modalEditSaleDed').value = tx.deductions || 0;
+        document.getElementById('modalEditSaleRec').value = tx.receivedAmount || 0;
+        document.getElementById('modalEditSaleBuyer').value = tx.buyer || '';
+        document.getElementById('modalEditSaleDate').value = tx.date || '';
+        document.getElementById('modalEditTitle').required = false;
+        document.getElementById('modalEditAmount').required = false;
+        document.getElementById('modalEditDate').required = false;
+      } else {
+        const isStoreBuy = tx.type === 'store_purchase';
+        const isFromStore = KK.store.isFromStoreExpense(tx);
+        const meta = KK.store.resolveStoreMeta(tx);
+        document.getElementById('modalEditTxSubtitle').textContent = isStoreBuy
+          ? 'Edit Godam bulk purchase'
+          : isFromStore
+          ? 'Edit Godam-issued field Lagat'
+          : 'Edit field expense entry';
+
+        document.getElementById('modalEditCropRow').classList.toggle('hidden', isStoreBuy);
+        document.getElementById('modalEditMetaRow').classList.toggle('hidden', isStoreBuy);
+
+        const cropSelect = document.getElementById('modalEditCropId');
+        cropSelect.innerHTML = KK.store.state.crops
+          .map(
+            (c) =>
+              `<option value="${c.id}" ${c.id === tx.cropId ? 'selected' : ''}>${c.icon} ${KK.ui.escapeHtml(c.name)} (${KK.ui.escapeHtml(c.hindiName)})</option>`
+          )
+          .join('');
+
+        document.getElementById('modalEditCategory').value = tx.category || 'Seed';
+        document.getElementById('modalEditStatus').value = tx.paymentStatus || 'Paid';
+
+        const qtyRow = document.getElementById('modalEditStoreQtyRow');
+        if (meta && KK.store.state.store[meta.itemKey]) {
+          const item = KK.store.state.store[meta.itemKey];
+          qtyRow.classList.remove('hidden');
+          document.getElementById('modalEditStoreLabel').textContent = `${item.icon} ${item.name} (${item.unit})`;
+          document.getElementById('modalEditStoreHint').textContent = `Current Godam: ${item.qty} ${item.unit}`;
+          document.getElementById('modalEditStoreQty').value = meta.qty;
+        } else {
+          qtyRow.classList.add('hidden');
+          document.getElementById('modalEditStoreQty').value = '';
+        }
+
+        document.getElementById('modalEditTitle').value = tx.title || '';
+        document.getElementById('modalEditAmount').value = tx.amount || 0;
+        document.getElementById('modalEditDate').value = tx.date || '';
+        document.getElementById('modalEditTitle').required = true;
+        document.getElementById('modalEditAmount').required = true;
+        document.getElementById('modalEditDate').required = true;
+      }
+
+      document.getElementById('editTxModal').classList.remove('hidden');
+    },
+
+    closeEditTx() {
+      document.getElementById('editTxModal').classList.add('hidden');
+    },
+
+    onEditQtyChange() {
+      const txId = document.getElementById('modalEditTxId').value;
+      const tx = KK.store.getTransactionById(txId);
+      if (!tx) return;
+      const meta = KK.store.resolveStoreMeta(tx);
+      if (!meta) return;
+      const item = KK.store.state.store[meta.itemKey];
+      const newQty = parseFloat(document.getElementById('modalEditStoreQty').value) || 0;
+      if (item && KK.store.isFromStoreExpense(tx)) {
+        document.getElementById('modalEditAmount').value = Math.round(newQty * item.avgCost);
+      }
+    },
+
+    submitEditTx(e) {
+      e.preventDefault();
+      const txId = document.getElementById('modalEditTxId').value;
+      const type = document.getElementById('modalEditTxType').value;
+
+      let updates;
+      if (type === 'sale') {
+        updates = {
+          qtyQuintals: document.getElementById('modalEditSaleQty').value,
+          ratePerQuintal: document.getElementById('modalEditSaleRate').value,
+          deductions: document.getElementById('modalEditSaleDed').value,
+          receivedAmount: document.getElementById('modalEditSaleRec').value,
+          buyer: document.getElementById('modalEditSaleBuyer').value,
+          date: document.getElementById('modalEditSaleDate').value
+        };
+      } else {
+        const qtyHidden = document.getElementById('modalEditStoreQtyRow').classList.contains('hidden');
+        updates = {
+          cropId: document.getElementById('modalEditCropId').value,
+          category: document.getElementById('modalEditCategory').value,
+          paymentStatus: document.getElementById('modalEditStatus').value,
+          title: document.getElementById('modalEditTitle').value,
+          amount: document.getElementById('modalEditAmount').value,
+          date: document.getElementById('modalEditDate').value,
+          storeQty: qtyHidden ? undefined : document.getElementById('modalEditStoreQty').value
+        };
+      }
+
+      const res = KK.store.updateTransaction(txId, updates);
+      if (!res.ok) return KK.ui.showToast(res.error, 'error');
+      this.closeEditTx();
+      renderActiveTab();
+      KK.ui.showToast('Updated transaction entry ✓', 'success');
     }
   };
 
   KK.app = {
     renderActiveTab,
-    init() {
+    async init() {
       const hashTab = (global.location.hash || '').replace('#', '');
       if (hashTab && KK.TABS.some((t) => t.id === hashTab)) {
         KK.store.state.activeTab = hashTab;
       }
       renderActiveTab();
+      const hydrated = await KK.store.hydrateFromIndexedDb();
+      if (hydrated) {
+        renderActiveTab();
+      }
     }
   };
 

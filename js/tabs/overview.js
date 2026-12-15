@@ -9,7 +9,7 @@
   function renderOverviewTab() {
     const { store, ui } = KK;
     const summary = store.getPeriodSummary();
-    const storeTotals = store.getStoreTotals();
+    const storeTotals = store.getStoreTotals(summary.period);
     const land = store.getLandStats();
     const udhaar = store.getAllUdhaarItems();
     const recentTxs = store.getTransactionsForScope().slice(0, 4);
@@ -62,37 +62,6 @@
       </div>
     `;
 
-    const quickLaunchHtml = `
-      <section class="kk-card p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">⚡ Quick Actions (Turant Entry)</h3>
-          <span class="text-[11px] font-semibold text-slate-400">Opens dedicated tab</span>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <button onclick="KisanKhata.actions.goToEntry('kharcha')" class="p-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-left transition active:scale-[0.98]">
-            <div class="text-lg">💸</div>
-            <div class="text-xs font-extrabold text-rose-900 mt-1">+ Kharcha</div>
-            <div class="text-[11px] text-rose-700/80">Seed, Khad, Mazdoor</div>
-          </button>
-          <button onclick="KisanKhata.actions.goToEntry('bikri')" class="p-3 rounded-xl bg-kisan-50 hover:bg-kisan-100 border border-kisan-200 text-left transition active:scale-[0.98]">
-            <div class="text-lg">🌾</div>
-            <div class="text-xs font-extrabold text-kisan-900 mt-1">+ Bikri</div>
-            <div class="text-[11px] text-kisan-700/80">Mandi Sale & Udhaar</div>
-          </button>
-          <button onclick="KisanKhata.actions.goToEntry('oldstock')" class="p-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-left transition active:scale-[0.98]">
-            <div class="text-lg">🏚️</div>
-            <div class="text-xs font-extrabold text-amber-950 mt-1">+ Old Stock</div>
-            <div class="text-[11px] text-amber-800/80">Purana Godam Setup</div>
-          </button>
-          <button onclick="KisanKhata.actions.switchTab('assistant')" class="p-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-left transition active:scale-[0.98]">
-            <div class="text-lg">💬</div>
-            <div class="text-xs font-extrabold text-amber-300 mt-1">Ask Hisaab</div>
-            <div class="text-[11px] text-slate-300">Hindi/Hinglish Query</div>
-          </button>
-        </div>
-      </section>
-    `;
-
     const cropsPreviewHtml = `
       <section class="kk-card flex flex-col">
         <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
@@ -132,6 +101,7 @@
       </section>
     `;
 
+    const activeInputs = storeTotals.items.filter((item) => item.qty > 0);
     const godamPreviewHtml = `
       <section class="kk-card flex flex-col">
         <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
@@ -141,22 +111,29 @@
           </div>
           <button onclick="KisanKhata.actions.switchTab('godam')" class="kk-btn kk-btn-sm kk-btn-ghost">Open Godam →</button>
         </div>
-        <div class="p-4 grid grid-cols-3 gap-2.5 flex-1 items-center">
-          ${storeTotals.items
-            .map(
-              (item) => `
-              <div class="bg-slate-900 text-white rounded-xl p-3 border border-slate-800">
-                <div class="flex items-center justify-between">
-                  <span>${item.icon}</span>
-                  <span class="text-[10px] text-slate-400">₹${Math.round(item.avgCost)}</span>
-                </div>
-                <div class="text-base font-extrabold tabular-nums mt-1.5">${item.qty} <span class="text-[11px] text-amber-300">${item.unit}</span></div>
-                <div class="text-[11px] font-bold text-slate-300">${item.name}</div>
-              </div>
-            `
-            )
-            .join('')}
-        </div>
+        ${
+          activeInputs.length === 0
+            ? `<div class="p-4 flex-1 flex flex-col items-center justify-center text-center gap-2.5">
+                <p class="text-xs text-slate-500">No input stock in Godam right now.</p>
+                <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: 'Urea/Khad', mode: 'buy' })" class="kk-btn kk-btn-sm kk-btn-dark">+ Buy Inputs</button>
+              </div>`
+            : `<div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 flex-1 items-center">
+                ${activeInputs
+                  .map(
+                    (item) => `
+                    <div class="bg-slate-900 text-white rounded-xl p-3 border border-slate-800">
+                      <div class="flex items-center justify-between">
+                        <span>${item.icon}</span>
+                        <span class="text-[10px] text-slate-400">₹${Math.round(item.avgCost)}</span>
+                      </div>
+                      <div class="text-base font-extrabold tabular-nums mt-1.5">${item.qty} <span class="text-[11px] text-amber-300">${ui.escapeHtml(item.unit)}</span></div>
+                      <div class="text-[11px] font-bold text-slate-300">${ui.escapeHtml(item.name)}</div>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>`
+        }
       </section>
     `;
 
@@ -183,7 +160,6 @@
       <div class="space-y-4 animate-kk-panel">
         ${headerHtml}
         ${kpisHtml}
-        ${quickLaunchHtml}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           ${cropsPreviewHtml}
           ${godamPreviewHtml}

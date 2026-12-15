@@ -417,7 +417,7 @@
           <div id="machOwnBox" class="space-y-2.5">
             <div class="bg-white p-2.5 rounded-xl border border-sky-200 flex justify-between items-center text-xs">
               <span class="font-bold text-slate-600">Store Diesel Balance:</span>
-              <span id="machDieselAvail" class="font-extrabold text-sky-800">45 Liters (@ ₹92/L)</span>
+              <span id="machDieselAvail" class="font-extrabold text-sky-800">45 Liters (₹92/L)</span>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Diesel Used in Field (Liters)</label>
@@ -964,7 +964,7 @@
           season: 'Rabi 2026-27',
           cropId: 'crop_garlic_rabi',
           category: 'Mazdoor',
-          title: 'Mazdoor (8 Workers × 3 Days @ ₹350) - Ropai',
+          title: 'Mazdoor (8 Workers × 3 Days × ₹350) - Ropai',
           amount: 8400,
           date: '25 Oct 2026',
           paymentStatus: 'Paid'
@@ -1029,7 +1029,7 @@
           type: 'sale',
           season: 'Rabi 2026-27',
           cropId: 'crop_garlic_rabi',
-          title: 'Mandi Bikri - 4 Qtl @ ₹11,500/Qtl',
+          title: 'Mandi Bikri - 4 Qtl (₹11,500/Qtl)',
           qtyQuintals: 4,
           ratePerQuintal: 11500,
           grossAmount: 46000,
@@ -1080,7 +1080,7 @@
           type: 'sale',
           season: 'Kharif 2026',
           cropId: 'crop_soybean_kharif',
-          title: 'Mandi Bikri - 72 Qtl @ ₹4,650/Qtl',
+          title: 'Mandi Bikri - 72 Qtl (₹4,650/Qtl)',
           qtyQuintals: 72,
           ratePerQuintal: 4650,
           grossAmount: 334800,
@@ -1107,7 +1107,7 @@
           type: 'sale',
           season: 'Kharif 2026',
           cropId: 'crop_maize_kharif',
-          title: 'Mandi Bikri - 24 Qtl @ ₹2,150/Qtl',
+          title: 'Mandi Bikri - 24 Qtl (₹2,150/Qtl)',
           qtyQuintals: 24,
           ratePerQuintal: 2150,
           grossAmount: 51600,
@@ -1756,7 +1756,7 @@
       document.getElementById('fieldAllocationBlock').classList.toggle('hidden', mode === 'buy_diesel');
 
       document.getElementById('machDieselAvail').textContent =
-        `${appState.store.Diesel.qty} Liters (@ ₹${Math.round(appState.store.Diesel.avgCost)}/L)`;
+        `${appState.store.Diesel.qty} Liters (₹${Math.round(appState.store.Diesel.avgCost)}/L)`;
 
       recalcKharchaPreview();
     }
@@ -1823,7 +1823,7 @@
           const w = parseFloat(document.getElementById('mazWorkers').value) || 0;
           const d = parseFloat(document.getElementById('mazDays').value) || 0;
           const r = parseFloat(document.getElementById('mazRate').value) || 0;
-          return { amount: w * d * r, sub: `${w} Workers × ${d} Days @ ₹${r}` };
+          return { amount: w * d * r, sub: `${w} Workers × ${d} Days × ₹${r}` };
         } else {
           const total = parseFloat(document.getElementById('mazThekaTotal').value) || 0;
           const peshgi = parseFloat(document.getElementById('mazPeshgi').value) || 0;
@@ -1890,7 +1890,7 @@
             season: targetPeriod,
             cropId: null,
             category: 'Urea/Khad',
-            title: `Godam Purchase: ${qty} Bags ${itemKey} @ ₹${rate}`,
+            title: `Godam Purchase: ${qty} Bags ${itemKey} (₹${rate}/Bag)`,
             amount: Math.round(qty * rate),
             date: getTodayFormatted(),
             paymentStatus: 'Paid'
@@ -1910,7 +1910,7 @@
             season: targetPeriod,
             cropId: null,
             category: 'Diesel/Machinery',
-            title: `Godam Purchase: ${liters}L Diesel @ ₹${rate}/L`,
+            title: `Godam Purchase: ${liters}L Diesel (₹${rate}/L)`,
             amount: Math.round(liters * rate),
             date: getTodayFormatted(),
             paymentStatus: 'Paid'
@@ -1957,7 +1957,7 @@
           const w = document.getElementById('mazWorkers').value;
           const d = document.getElementById('mazDays').value;
           const r = document.getElementById('mazRate').value;
-          titleText = `Mazdoor (${w} Workers × ${d} Days @ ₹${r})`;
+          titleText = `Mazdoor (${w} Workers × ${d} Days × ₹${r})`;
         } else {
           const peshgi = document.getElementById('mazPeshgi').value;
           titleText = `Mazdoor Contract (Theka) • Peshgi Paid: ₹${peshgi}`;
@@ -2096,7 +2096,7 @@
         type: 'sale',
         season: m.crop.season,
         cropId: m.crop.id,
-        title: `Mandi Bikri - ${qty} Qtl @ ₹${rate.toLocaleString('en-IN')}/Qtl`,
+        title: `Mandi Bikri - ${qty} Qtl (₹${rate.toLocaleString('en-IN')}/Qtl)`,
         qtyQuintals: qty,
         ratePerQuintal: rate,
         grossAmount: gross,
@@ -2434,17 +2434,17 @@
               <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
                 <div class="text-slate-500 font-bold">🧪 Urea</div>
                 <div class="font-extrabold text-slate-900 text-sm">${s.Urea.qty} Bags</div>
-                <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.Urea.avgCost)}/bag</div>
+                <div class="text-[10px] text-slate-500">₹${Math.round(s.Urea.avgCost)}/bag</div>
               </div>
               <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
                 <div class="text-slate-500 font-bold">🟣 DAP</div>
                 <div class="font-extrabold text-slate-900 text-sm">${s.DAP.qty} Bags</div>
-                <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.DAP.avgCost)}/bag</div>
+                <div class="text-[10px] text-slate-500">₹${Math.round(s.DAP.avgCost)}/bag</div>
               </div>
               <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
                 <div class="text-slate-500 font-bold">⛽ Diesel</div>
                 <div class="font-extrabold text-slate-900 text-sm">${s.Diesel.qty} L</div>
-                <div class="text-[10px] text-slate-500">@ ₹${Math.round(s.Diesel.avgCost)}/L</div>
+                <div class="text-[10px] text-slate-500">₹${Math.round(s.Diesel.avgCost)}/L</div>
               </div>
             </div>
             <div class="bg-slate-900 text-white rounded-xl p-2.5 space-y-1">

@@ -11,7 +11,8 @@
     const { store, ui } = KK;
     const period = store.state.selectedPeriod;
     const land = store.getLandStats(period);
-    const filteredCrops = store.getFilteredCrops();
+    const seasonCrops = store.getCropsForPeriod(period);
+    const visibleCrops = store.getFilteredCrops();
 
     const headerHtml = ui.renderTabHeader({
       icon: '🌾',
@@ -27,7 +28,7 @@
         ${ui.renderKpiCard({
           label: 'Active Crops',
           sublabel: `In ${period}`,
-          value: String(filteredCrops.length),
+          value: String(seasonCrops.length),
           tone: 'green'
         })}
         ${ui.renderKpiCard({
@@ -97,7 +98,7 @@
     `;
 
     const cropCardsHtml =
-      filteredCrops.length === 0
+      visibleCrops.length === 0
         ? ui.renderEmptyState({
             icon: '🌱',
             title: 'Is season mein koi fasal nahi hai',
@@ -106,7 +107,7 @@
           })
         : `
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            ${filteredCrops
+            ${visibleCrops
               .map((crop) => {
                 const m = store.getCropMetrics(crop.id);
                 const isProfit = m.netProfit >= 0;
@@ -201,7 +202,11 @@
         <section class="space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-extrabold text-slate-900">Fasal-War Khata Cards</h3>
-            <span class="text-xs font-semibold text-slate-500">${filteredCrops.length} Crop(s)</span>
+            <span class="text-xs font-semibold text-slate-500">${
+              store.state.selectedCropId === 'ALL'
+                ? `${visibleCrops.length} Crop(s)`
+                : `${visibleCrops.length} of ${seasonCrops.length} Crop(s)`
+            }</span>
           </div>
           ${cropCardsHtml}
         </section>

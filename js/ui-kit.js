@@ -143,8 +143,14 @@
     `;
   }
 
-  function renderTransactionRow(t, crop) {
+  function renderTransactionRow(t, crop, opts = {}) {
     const cropBadge = crop ? `${crop.icon} ${crop.hindiName}` : '🏚️ Godam Store';
+    const actionsHtml = opts.showActions
+      ? `<div class="flex items-center gap-1.5 mt-1.5">
+          <button type="button" onclick="KisanKhata.modals.openEditTx('${t.id}')" title="Edit entry" class="kk-btn kk-btn-sm kk-btn-ghost px-2.5 h-7 text-[11px]">✏️ Edit</button>
+          <button type="button" onclick="KisanKhata.modals.openDeleteTx('${t.id}')" title="Delete entry" class="kk-btn kk-btn-sm bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200 px-2.5 h-7 text-[11px]">🗑️ Delete</button>
+        </div>`
+      : '';
 
     if (t.type === 'sale') {
       return `
@@ -166,15 +172,24 @@
             }
           </div>
           <div class="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
-            <div class="text-base font-extrabold tabular-nums text-kisan-700">+${formatINR(t.netPayable)}</div>
-            <div class="text-[11px] font-semibold text-slate-400">Net Payable</div>
+            <div>
+              <div class="text-base font-extrabold tabular-nums text-kisan-700">+${formatINR(t.netPayable)}</div>
+              <div class="text-[11px] font-semibold text-slate-400">Net Payable</div>
+            </div>
+            ${actionsHtml}
           </div>
         </div>
       `;
     }
 
     const isUdhaar = t.paymentStatus === 'Udhaar';
-    const typeLabel = t.type === 'store_purchase' ? 'Store Buy' : 'Field Lagat';
+    const isFromStore = KK.store && KK.store.isFromStoreExpense(t);
+    const typeLabel =
+      t.type === 'store_purchase'
+        ? 'Store Buy'
+        : isFromStore
+        ? 'From Godam (Crop Lagat)'
+        : 'Field Lagat';
     return `
       <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
         <div class="min-w-0 space-y-1">
@@ -193,8 +208,11 @@
           }
         </div>
         <div class="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
-          <div class="text-base font-extrabold tabular-nums text-rose-700">-${formatINR(t.amount)}</div>
-          <div class="text-[11px] font-semibold text-slate-400">${typeLabel}</div>
+          <div>
+            <div class="text-base font-extrabold tabular-nums text-rose-700">-${formatINR(t.amount)}</div>
+            <div class="text-[11px] font-semibold text-slate-400">${typeLabel}</div>
+          </div>
+          ${actionsHtml}
         </div>
       </div>
     `;

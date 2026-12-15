@@ -8,16 +8,32 @@
 
   function renderGodamTab() {
     const { store, ui } = KK;
-    const summary = store.getPeriodSummary();
-    const totals = store.getStoreTotals();
+    const period = store.state.selectedPeriod;
+    const totals = store.getStoreTotals(period);
     const subTab = store.state.godamSubTab || 'inputs';
     const filteredCrops = store.getFilteredCrops();
+
+    const activeInputItems = totals.items.filter((item) => item.qty > 0);
+    const liveStockParts = activeInputItems.map((it) => {
+      const unitShort = it.name === 'Diesel' ? 'L' : it.unit;
+      return `${ui.escapeHtml(it.name)}: ${it.qty} ${ui.escapeHtml(unitShort)}`;
+    });
+    const liveStockSubtext =
+      liveStockParts.length > 0 ? liveStockParts.join(' • ') : 'No input stock in Godam';
+    const liveStockHeadline =
+      activeInputItems.length > 0
+        ? activeInputItems
+            .slice(0, 2)
+            .map((it) => `${it.qty} ${it.name === 'Diesel' ? 'L' : it.unit} ${ui.escapeHtml(it.name)}`)
+            .join(' • ') + (activeInputItems.length > 2 ? ` +${activeInputItems.length - 2}` : '')
+        : '0 Items';
 
     const headerHtml = ui.renderTabHeader({
       icon: '🏚️',
       title: 'Godam & Farm Store',
-      subtitle: 'Khad, Diesel & Harvested Crop Warehouse',
+      subtitle: `${period} • Khad, Diesel, Seeds & Harvested Crop Warehouse`,
       actionsHtml: `
+        <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: 'Seed', mode: 'buy_seed' })" class="kk-btn kk-btn-sm kk-btn-primary">+ Buy Seed</button>
         <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: 'Urea/Khad', mode: 'buy' })" class="kk-btn kk-btn-sm kk-btn-dark">+ Buy Inputs</button>
         <button onclick="KisanKhata.actions.goToEntry('oldstock')" class="kk-btn kk-btn-sm kk-btn-amber">+ Old Stock</button>
       `
@@ -26,22 +42,22 @@
     const kpisHtml = `
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         ${ui.renderKpiCard({
-          label: 'Input Store Value',
-          sublabel: 'Urea + DAP + Diesel',
-          value: ui.formatINR(totals.inputValue),
-          tone: 'neutral'
+          label: 'Total Input Spend (Kul Kharcha)',
+          sublabel: `Remaining Stock Value: ${ui.formatINR(totals.inputValue)}`,
+          value: ui.formatINR(totals.totalInputSpend),
+          tone: 'rose'
         })}
         ${ui.renderKpiCard({
-          label: 'Harvest Warehouse',
-          sublabel: 'Available across all crops',
+          label: 'Harvest Warehouse (Upaj Godam)',
+          sublabel: `Available in ${period} (${totals.periodCropsCount} crop${totals.periodCropsCount === 1 ? '' : 's'})`,
           value: `${totals.totalHarvestRemaining} Qtl`,
           tone: 'amber'
         })}
         ${ui.renderKpiCard({
-          label: 'Store Buys (Scope)',
-          sublabel: `${summary.period}`,
-          value: ui.formatINR(summary.storePurchaseTotal),
-          tone: 'rose'
+          label: 'Godam Live Stock (Baaki Stock)',
+          sublabel: liveStockSubtext,
+          value: liveStockHeadline,
+          tone: activeInputItems.length > 0 ? 'green' : 'neutral'
         })}
       </div>
     `;
@@ -49,7 +65,7 @@
     const subTabNavHtml = `
       <div class="kk-segmented grid-cols-2">
         <button onclick="KisanKhata.actions.setGodamSubTab('inputs')" class="kk-seg-btn ${subTab === 'inputs' ? 'is-active' : ''}">
-          🧪 Farm Input Store (Khad & Diesel)
+          🧪 Farm Input Store (Khad, Diesel & Seeds)
         </button>
         <button onclick="KisanKhata.actions.setGodamSubTab('harvest')" class="kk-seg-btn ${subTab === 'harvest' ? 'is-active' : ''}">
           🌾 Harvest Warehouse (Upaj Godam)
@@ -60,15 +76,44 @@
     let bodyHtml = '';
 
     if (subTab === 'inputs') {
-      bodyHtml = `
+      bodyHtml =
+        activeInputItems.length === 0
+          ? ui.renderEmptyState({
+              icon: '🏚️',
+              title: 'Godam Input Store is Empty',
+              subtitle:
+                'No Urea, DAP, Diesel, or Seeds currently in stock. Buy bulk inputs anytime to track remaining Godam balance.',
+              actionHtml: `
+                <div class="flex items-center justify-center gap-2 flex-wrap">
+                  <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: 'Urea/Khad', mode: 'buy' })" class="kk-btn kk-btn-md kk-btn-dark">+ Buy Bulk</button>
+                  <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: 'Seed', mode: 'buy_seed' })" class="kk-btn kk-btn-md kk-btn-primary">+ Buy Seed</button>
+                </div>
+              `
+            })
+          : `
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          ${totals.items
+          ${activeInputItems
             .map((item) => {
               const totalVal = item.qty * item.avgCost;
               const isLow = item.qty <= (item.lowThreshold || 2);
-              const cat = item.name === 'Diesel' ? 'Diesel/Machinery' : 'Urea/Khad';
-              const buyMode = item.name === 'Diesel' ? 'buy_diesel' : 'buy';
-              const useMode = item.name === 'Diesel' ? 'own_tractor' : 'use';
+              const isSeed = item.kind === 'seed';
+              const itemKey = isSeed ? item.key : item.name;
+              const cat = isSeed
+                ? 'Seed'
+                : item.name === 'Diesel'
+                ? 'Diesel/Machinery'
+                : 'Urea/Khad';
+              const buyMode = isSeed
+                ? 'buy_seed'
+                : item.name === 'Diesel'
+                ? 'buy_diesel'
+                : 'buy';
+              const useMode = isSeed
+                ? 'use_seed'
+                : item.name === 'Diesel'
+                ? 'own_tractor'
+                : 'use';
+              const unitLabel = item.unit === 'Bags' ? 'Bag' : item.unit === 'Liters' ? 'Liter' : item.unit;
 
               return `
                 <article class="kk-card kk-card-interactive p-4 flex flex-col justify-between gap-3">
@@ -79,8 +124,11 @@
                           ${item.icon}
                         </div>
                         <div>
-                          <h4 class="text-sm font-extrabold text-slate-900">${ui.escapeHtml(item.name)}</h4>
-                          <p class="text-[11px] text-slate-500">Avg: ₹${Math.round(item.avgCost)} / ${item.unit === 'Bags' ? 'Bag' : 'Liter'}</p>
+                          <div class="flex items-center gap-1.5">
+                            <h4 class="text-sm font-extrabold text-slate-900">${ui.escapeHtml(item.name)}</h4>
+                            ${isSeed ? '<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">Seed</span>' : ''}
+                          </div>
+                          <p class="text-[11px] text-slate-500">Avg: ₹${Math.round(item.avgCost)} / ${ui.escapeHtml(unitLabel)}</p>
                         </div>
                       </div>
                       <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isLow ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200'}">
@@ -92,18 +140,18 @@
                       <div>
                         <span class="text-[10px] font-bold uppercase text-slate-500 block">Available</span>
                         <span class="text-xl font-extrabold tabular-nums text-slate-900">${item.qty}</span>
-                        <span class="text-xs font-bold text-slate-600">${item.unit}</span>
+                        <span class="text-xs font-bold text-slate-600">${ui.escapeHtml(item.unit)}</span>
                       </div>
                       <div class="text-right">
-                        <span class="text-[10px] font-bold uppercase text-slate-500 block">Est. Value</span>
+                        <span class="text-[10px] font-bold uppercase text-slate-500 block">Stock Value</span>
                         <span class="text-sm font-extrabold tabular-nums text-slate-800">${ui.formatINR(totalVal)}</span>
                       </div>
                     </div>
                   </div>
 
                   <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                    <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: '${cat}', mode: '${buyMode}', item: '${item.name}' })" class="kk-btn kk-btn-sm kk-btn-dark">+ Buy Bulk</button>
-                    <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: '${cat}', mode: '${useMode}', item: '${item.name}' })" class="kk-btn kk-btn-sm kk-btn-ghost">Use in Field</button>
+                    <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: '${cat}', mode: '${buyMode}', item: '${ui.escapeHtml(itemKey)}' })" class="kk-btn kk-btn-sm kk-btn-dark">+ Buy Bulk</button>
+                    <button onclick="KisanKhata.actions.goToEntry('kharcha', { cat: '${cat}', mode: '${useMode}', item: '${ui.escapeHtml(itemKey)}' })" class="kk-btn kk-btn-sm kk-btn-ghost">Use in Field</button>
                   </div>
                 </article>
               `;
@@ -116,7 +164,7 @@
         filteredCrops.length === 0
           ? ui.renderEmptyState({
               icon: '🌾',
-              title: 'No crops in selected filter',
+              title: `No crops in ${period}`,
               subtitle: 'Switch season/crop filter or onboard Old Warehouse Stock.',
               actionHtml: `<button onclick="KisanKhata.actions.goToEntry('oldstock')" class="kk-btn kk-btn-md kk-btn-amber">+ Add Old Stock</button>`
             })

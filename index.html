@@ -69,7 +69,10 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="headerSyncStatusBtn" onclick="KisanKhata.actions.switchTab('backup')" class="kk-btn kk-btn-sm bg-black/25 hover:bg-black/35 text-emerald-200 border-white/20">
+          💾 Local DB
+        </button>
         <button id="globalUdhaarPill" onclick="KisanKhata.actions.goToLedger('udhaar')" class="hidden kk-btn kk-btn-sm bg-amber-100 text-amber-950 border-amber-300">
           ⏳ Udhaar: <span id="globalUdhaarAmt" class="tabular-nums">₹0</span>
         </button>
@@ -232,8 +235,149 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 4: EDIT TRANSACTION ENTRY                    -->
+  <!-- ===================================================================== -->
+  <div id="editTxModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-extrabold">✏️ Edit Entry (Sudhar Karein)</h3>
+          <p id="modalEditTxSubtitle" class="text-xs text-slate-300">Update transaction details</p>
+        </div>
+        <button onclick="KisanKhata.modals.closeEditTx()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <form onsubmit="KisanKhata.modals.submitEditTx(event)" class="p-4 sm:p-5 overflow-y-auto space-y-3.5">
+        <input type="hidden" id="modalEditTxId" />
+        <input type="hidden" id="modalEditTxType" />
+
+        <!-- Dynamic fields for Expense / Store Purchase -->
+        <div id="modalEditExpenseFields" class="space-y-3">
+          <div id="modalEditCropRow">
+            <label class="kk-label">Crop (Fasal)</label>
+            <select id="modalEditCropId" class="kk-select"></select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="modalEditMetaRow">
+            <div id="modalEditCategoryCol">
+              <label class="kk-label">Category</label>
+              <select id="modalEditCategory" class="kk-select">
+                <option value="Seed">🌱 Seed (Beej)</option>
+                <option value="Urea/Khad">🧪 Urea / Khad</option>
+                <option value="Diesel/Machinery">🚜 Tractor / Diesel</option>
+                <option value="Mazdoor">👷 Mazdoor</option>
+                <option value="Bijli">⚡ Bijli / Pani</option>
+                <option value="Dawai">🧴 Dawai / Spray</option>
+                <option value="Old Lagat">🏚️ Old Lagat</option>
+              </select>
+            </div>
+            <div id="modalEditStatusCol">
+              <label class="kk-label">Payment Status</label>
+              <select id="modalEditStatus" class="kk-select">
+                <option value="Paid">✅ Paid (Nagad)</option>
+                <option value="Udhaar">⏳ Pending Udhaar</option>
+              </select>
+            </div>
+          </div>
+          <div id="modalEditStoreQtyRow" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-amber-950" id="modalEditStoreLabel">Godam Stock Item</span>
+              <span class="font-semibold text-amber-800" id="modalEditStoreHint"></span>
+            </div>
+            <div>
+              <label class="kk-label">Quantity</label>
+              <input type="number" id="modalEditStoreQty" step="0.5" min="0.5" oninput="KisanKhata.modals.onEditQtyChange()" class="kk-input" />
+            </div>
+          </div>
+          <div>
+            <label class="kk-label">Description / Title</label>
+            <input type="text" id="modalEditTitle" required class="kk-input" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="kk-label">Amount (₹)</label>
+              <input type="number" id="modalEditAmount" min="1" required class="kk-input font-extrabold" />
+            </div>
+            <div>
+              <label class="kk-label">Date</label>
+              <input type="text" id="modalEditDate" required class="kk-input" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic fields for Mandi Bikri (Sale) -->
+        <div id="modalEditSaleFields" class="hidden space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="kk-label">Quantity Sold (Quintal)</label>
+              <input type="number" id="modalEditSaleQty" step="0.1" min="0.1" class="kk-input" />
+            </div>
+            <div>
+              <label class="kk-label">Mandi Rate (₹ / Qtl)</label>
+              <input type="number" id="modalEditSaleRate" min="1" class="kk-input" />
+            </div>
+            <div>
+              <label class="kk-label">Hammali / Tulai Cut (₹)</label>
+              <input type="number" id="modalEditSaleDed" min="0" class="kk-input" />
+            </div>
+            <div>
+              <label class="kk-label">Cash / Bank Received (₹)</label>
+              <input type="number" id="modalEditSaleRec" min="0" class="kk-input" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="kk-label">Buyer / Mandi</label>
+              <input type="text" id="modalEditSaleBuyer" class="kk-input" />
+            </div>
+            <div>
+              <label class="kk-label">Date</label>
+              <input type="text" id="modalEditSaleDate" class="kk-input" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="KisanKhata.modals.closeEditTx()" class="kk-btn kk-btn-md kk-btn-ghost flex-1">Cancel</button>
+          <button type="submit" class="kk-btn kk-btn-md kk-btn-primary flex-1">Save Changes ✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 5: DELETE CONFIRMATION PROMPT                -->
+  <!-- ===================================================================== -->
+  <div id="deleteTxModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">🗑️ Delete Entry? (Confirm)</h3>
+          <p class="text-xs text-rose-100">This will update your Khata & Godam stock</p>
+        </div>
+        <button onclick="KisanKhata.modals.closeDeleteTx()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4">
+        <input type="hidden" id="modalDeleteTxId" />
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1 text-xs">
+          <div id="modalDeleteTxTitle" class="font-extrabold text-slate-900 text-sm"></div>
+          <div id="modalDeleteTxMeta" class="text-slate-500"></div>
+        </div>
+        <div id="modalDeleteImpactBox" class="hidden bg-amber-50 border border-amber-300 text-amber-950 rounded-xl p-3 text-xs font-bold"></div>
+        <div class="flex gap-2">
+          <button type="button" onclick="KisanKhata.modals.closeDeleteTx()" class="kk-btn kk-btn-md kk-btn-ghost flex-1">Cancel</button>
+          <button type="button" onclick="KisanKhata.modals.confirmDeleteTx()" class="kk-btn kk-btn-md kk-btn-danger flex-1">🗑️ Confirm Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- APPLICATION SCRIPTS (Classic ordered loading works on both file:// and HTTP) -->
   <script defer src="js/data.js"></script>
+  <script defer src="js/local-db.js"></script>
+  <script defer src="js/crypto.js"></script>
+  <script defer src="js/supabase-sync.js"></script>
   <script defer src="js/store.js"></script>
   <script defer src="js/ui-kit.js"></script>
   <script defer src="js/tabs/overview.js"></script>
@@ -242,6 +386,7 @@
   <script defer src="js/tabs/ledger.js"></script>
   <script defer src="js/tabs/entry.js"></script>
   <script defer src="js/tabs/assistant.js"></script>
+  <script defer src="js/tabs/backup.js"></script>
   <script defer src="js/app.js"></script>
 </body>
 </html>

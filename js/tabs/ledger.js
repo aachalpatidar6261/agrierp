@@ -193,7 +193,7 @@
               <span class="text-xs font-bold text-slate-500">${filtered.length} entries</span>
             </div>
             <div class="divide-y divide-slate-100">
-              ${filtered.map((t) => ui.renderTransactionRow(t, store.getCropById(t.cropId))).join('')}
+              ${filtered.map((t) => ui.renderTransactionRow(t, store.getCropById(t.cropId), { showActions: true })).join('')}
             </div>
           </section>
         `;
