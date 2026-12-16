@@ -184,12 +184,16 @@
 
     const isUdhaar = t.paymentStatus === 'Udhaar';
     const isFromStore = KK.store && KK.store.isFromStoreExpense(t);
-    const typeLabel =
-      t.type === 'store_purchase'
-        ? 'Store Buy'
-        : isFromStore
-        ? 'From Godam (Crop Lagat)'
-        : 'Field Lagat';
+    const isZeroHomeSeed = t.amount === 0 && /ghar ka beej/i.test(t.title || '');
+    const typeLabel = isZeroHomeSeed
+      ? 'Home Seed (Sowing)'
+      : t.type === 'store_purchase'
+      ? 'Store Buy'
+      : isFromStore
+      ? 'From Godam (Crop Lagat)'
+      : 'Field Lagat';
+    const amtText = t.amount === 0 ? formatINR(0) : `-${formatINR(t.amount)}`;
+    const amtTone = t.amount === 0 ? 'text-emerald-700' : 'text-rose-700';
     return `
       <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
         <div class="min-w-0 space-y-1">
@@ -209,7 +213,7 @@
         </div>
         <div class="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
           <div>
-            <div class="text-base font-extrabold tabular-nums text-rose-700">-${formatINR(t.amount)}</div>
+            <div class="text-base font-extrabold tabular-nums ${amtTone}">${amtText}</div>
             <div class="text-[11px] font-semibold text-slate-400">${typeLabel}</div>
           </div>
           ${actionsHtml}

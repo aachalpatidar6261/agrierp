@@ -220,11 +220,11 @@
 
   // --- Shared Lightweight Modals (Add Crop & Add Harvest) ---
   KK.modals = {
-    openAddCrop() {
+    openAddCrop(prefill = {}) {
       const season = KK.store.getActiveSeasonForWrite();
       document.getElementById('modalCropSeason').value = season;
-      document.getElementById('modalCropName').value = '';
-      document.getElementById('modalCropHindi').value = '';
+      document.getElementById('modalCropName').value = prefill.en || '';
+      document.getElementById('modalCropHindi').value = prefill.hi || '';
       this.updateLandHint();
       document.getElementById('addCropModal').classList.remove('hidden');
     },

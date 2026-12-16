@@ -321,6 +321,14 @@
     },
 
     addCrop({ name, hindiName, season, bigha }) {
+      const cleanName = String(name || '').trim();
+      const cleanHindi = String(hindiName || cleanName).trim();
+      if (!cleanName) {
+        return { ok: false, error: 'Please enter the new crop name.' };
+      }
+      if (!(bigha > 0)) {
+        return { ok: false, error: 'Please enter land area in Bigha greater than 0.' };
+      }
       const used = this.getCropsForPeriod(season).reduce((sum, c) => sum + c.bigha, 0);
       const avail = +(this.state.totalLandBigha - used).toFixed(2);
       if (bigha > avail) {
@@ -333,6 +341,10 @@
         wheat: '🌾',
         gehun: '🌾',
         soybean: '🌱',
+        moong: '🌱',
+        urad: '🌱',
+        paddy: '🌾',
+        dhan: '🌾',
         maize: '🌽',
         makka: '🌽',
         onion: '🧅',
@@ -342,16 +354,22 @@
         mustard: '🌼',
         sarson: '🌼',
         potato: '🥔',
-        aloo: '🥔'
+        aloo: '🥔',
+        cotton: '🌿',
+        kapas: '🌿',
+        groundnut: '🥜',
+        mungfali: '🥜',
+        sugarcane: '🎋',
+        ganna: '🎋'
       };
       const icon =
-        iconMap[name.toLowerCase()] || iconMap[hindiName.toLowerCase()] || '🌿';
+        iconMap[cleanName.toLowerCase()] || iconMap[cleanHindi.toLowerCase()] || '🌿';
       const palette = ['#059669', '#ea580c', '#4f46e5', '#db2777', '#0891b2'];
 
       const newCrop = {
         id: 'crop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name,
-        hindiName,
+        name: cleanName,
+        hindiName: cleanHindi,
         icon,
         season: String(season || '').trim(),
         bigha,
@@ -456,9 +474,10 @@
       splitAcrossBigha,
       season,
       date,
-      storeDeduction
+      storeDeduction,
+      allowZero = false
     }) {
-      if (amount <= 0) {
+      if (Number.isNaN(Number(amount)) || amount < 0 || (!allowZero && amount <= 0)) {
         return { ok: false, error: 'Please enter a valid amount greater than ₹0' };
       }
 
