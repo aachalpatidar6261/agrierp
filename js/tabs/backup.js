@@ -252,10 +252,99 @@
     `;
   }
 
+  function formatStorageBytes(bytes) {
+    if (!bytes || bytes <= 0) return '0 KB';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function renderPwaDiagnosticsCard() {
+    const { pwa, ui } = KK;
+    if (!pwa) return '';
+
+    const modeLabel = pwa.isStandalone ? 'Installed App (Standalone)' : 'Browser Tab';
+    const swLabel = !pwa.secureOrigin
+      ? 'Needs HTTPS / localhost'
+      : pwa.swState === 'waiting'
+      ? 'Update Ready'
+      : pwa.swState === 'active'
+      ? 'Active (Offline Ready)'
+      : pwa.swState === 'registering'
+      ? 'Caching Shell...'
+      : pwa.swState === 'error'
+      ? 'Unavailable'
+      : 'Initializing';
+    const cachedFilesLabel = pwa.cacheInfo
+      ? `${pwa.cacheInfo.cachedCount} files (${ui.escapeHtml(pwa.cacheInfo.version)})`
+      : 'Pending';
+    const persistLabel =
+      pwa.storagePersisted === true
+        ? 'Protected (Persistent)'
+        : pwa.storagePersisted === false
+        ? 'Standard (Best Effort)'
+        : 'Checking...';
+    const usageLabel = pwa.storageEstimate
+      ? `${formatStorageBytes(pwa.storageEstimate.usageBytes)} used`
+      : 'Local IndexedDB';
+
+    return `
+      <section class="kk-card p-4 space-y-3 border-kisan-200 bg-kisan-50/40">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">📲 Offline PWA &amp; Device Storage</h3>
+            <p class="text-[11px] text-slate-500">App shell caching, install state, and persistent IndexedDB protection</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            ${
+              pwa.updateAvailable
+                ? `<button type="button" onclick="KisanKhata.pwa.applyUpdate()" class="kk-btn kk-btn-sm kk-btn-amber">Update App ↻</button>`
+                : ''
+            }
+            ${
+              pwa.canInstall()
+                ? `<button type="button" onclick="KisanKhata.pwa.promptInstall()" class="kk-btn kk-btn-sm kk-btn-primary">📲 Install App</button>`
+                : ''
+            }
+            <button type="button" onclick="KisanKhata.pwa.checkForUpdates()" class="kk-btn kk-btn-sm kk-btn-ghost">
+              🔄 Check Updates
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs">
+            <div class="text-slate-500 font-bold">Connectivity</div>
+            <div class="text-sm font-extrabold ${pwa.isOnline ? 'text-kisan-700' : 'text-amber-800'} mt-1">
+              ${pwa.isOnline ? '🟢 Online' : '📡 Offline'}
+            </div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${ui.escapeHtml(modeLabel)}</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs">
+            <div class="text-slate-500 font-bold">Service Worker</div>
+            <div class="text-sm font-extrabold text-slate-900 mt-1">${ui.escapeHtml(swLabel)}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${cachedFilesLabel}</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs">
+            <div class="text-slate-500 font-bold">DB Persistence</div>
+            <div class="text-sm font-extrabold ${pwa.storagePersisted ? 'text-emerald-700' : 'text-slate-900'} mt-1">${ui.escapeHtml(persistLabel)}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">IndexedDB safety</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs">
+            <div class="text-slate-500 font-bold">Device Usage</div>
+            <div class="text-sm font-extrabold text-slate-900 mt-1 tabular-nums">${ui.escapeHtml(usageLabel)}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">On-device quota</div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
   function renderLocalDbSubTab() {
     const { store, ui, localDb } = KK;
     return `
       <div class="space-y-4">
+        ${renderPwaDiagnosticsCard()}
+
         <section class="kk-card p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>

@@ -54,6 +54,9 @@
         ? `☁️ ${cfg.lastSyncStatus || 'Cloud On'}`
         : '💾 Local DB';
     }
+    if (KK.pwa && typeof KK.pwa.updateDomControls === 'function') {
+      KK.pwa.updateDomControls();
+    }
 
     const periodSelect = document.getElementById('globalPeriodFilter');
     if (periodSelect) periodSelect.value = period;
@@ -566,20 +569,47 @@
     }
   };
 
+  function resolveTabFromLocation() {
+    const hashTab = (global.location.hash || '').replace('#', '').trim();
+    if (hashTab && KK.TABS.some((t) => t.id === hashTab)) {
+      return hashTab;
+    }
+    try {
+      const params = new URLSearchParams(global.location.search || '');
+      const qTab = (params.get('tab') || '').trim();
+      if (qTab && KK.TABS.some((t) => t.id === qTab)) {
+        return qTab;
+      }
+    } catch (_) {}
+    return '';
+  }
+
   KK.app = {
     renderActiveTab,
     async init() {
-      const hashTab = (global.location.hash || '').replace('#', '');
-      if (hashTab && KK.TABS.some((t) => t.id === hashTab)) {
-        KK.store.state.activeTab = hashTab;
+      const routeTab = resolveTabFromLocation();
+      if (routeTab) {
+        KK.store.state.activeTab = routeTab;
       }
       renderActiveTab();
+      if (KK.pwa && typeof KK.pwa.init === 'function') {
+        KK.pwa.init();
+      }
       const hydrated = await KK.store.hydrateFromIndexedDb();
       if (hydrated) {
         renderActiveTab();
       }
     }
   };
+
+  global.addEventListener('hashchange', () => {
+    const hashTab = (global.location.hash || '').replace('#', '').trim();
+    if (hashTab && KK.TABS.some((t) => t.id === hashTab) && KK.store.state.activeTab !== hashTab) {
+      KK.store.state.activeTab = hashTab;
+      KK.store.save();
+      renderActiveTab();
+    }
+  });
 
   global.addEventListener('DOMContentLoaded', KK.app.init);
 })(window);

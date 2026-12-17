@@ -214,9 +214,58 @@
     `;
   }
 
+  function drawOfflineDoughnutFallback(canvas, values, colors) {
+    const size = canvas.parentElement ? canvas.parentElement.clientWidth || 128 : 128;
+    const dpr = global.devicePixelRatio || 1;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    canvas.style.width = `${size}px`;
+    canvas.style.height = `${size}px`;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerR = Math.max(10, size / 2 - 4);
+    const innerR = outerR * 0.68;
+    const total = values.reduce((acc, v) => acc + (Number(v) || 0), 0);
+
+    if (total <= 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, (outerR + innerR) / 2, 0, Math.PI * 2);
+      ctx.lineWidth = outerR - innerR;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.stroke();
+      return;
+    }
+
+    let startAngle = -Math.PI / 2;
+    values.forEach((val, idx) => {
+      const v = Number(val) || 0;
+      if (v <= 0) return;
+      const slice = (v / total) * Math.PI * 2;
+      const endAngle = startAngle + slice;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, startAngle, endAngle);
+      ctx.arc(cx, cy, innerR, endAngle, startAngle, true);
+      ctx.closePath();
+      ctx.fillStyle = colors[idx] || '#16a34a';
+      ctx.fill();
+      if (values.length > 1) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
+      startAngle = endAngle;
+    });
+  }
+
   function afterRenderCropsTab() {
     const canvas = document.getElementById('landChartCanvas');
-    if (!canvas || typeof global.Chart === 'undefined') return;
+    if (!canvas) return;
 
     const { store } = KK;
     const period = store.state.selectedPeriod;
@@ -236,6 +285,11 @@
       labels.push('Khali Zameen');
       dataValues.push(land.unallocated);
       bgColors.push('#cbd5e1');
+    }
+
+    if (typeof global.Chart === 'undefined') {
+      drawOfflineDoughnutFallback(canvas, dataValues, bgColors);
+      return;
     }
 
     if (landChartInstance) {

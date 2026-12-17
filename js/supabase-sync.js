@@ -91,6 +91,9 @@
     },
 
     async pumpToSupabase(passphrase) {
+      if (global.navigator && global.navigator.onLine === false) {
+        throw new Error('You are currently offline. Your Khata is saved locally in IndexedDB—connect to the internet to pump to Supabase.');
+      }
       if (!this.config.cloudBackupEnabled) {
         throw new Error('Enable "Opt-in Cloud Backup" first before pumping data to Supabase.');
       }
@@ -156,6 +159,9 @@
     },
 
     async restoreFromSupabase(passphrase) {
+      if (global.navigator && global.navigator.onLine === false) {
+        throw new Error('You are currently offline. Connect to the internet to restore your encrypted vault from Supabase.');
+      }
       const url = this.getCleanUrl();
       const anonKey = (this.config.supabaseAnonKey || '').trim();
       const jwt = (this.config.authJwt || '').trim();

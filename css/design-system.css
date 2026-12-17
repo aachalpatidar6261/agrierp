@@ -269,3 +269,22 @@ body {
 .animate-kk-fade {
   animation: kkFadeIn 0.16s ease-out forwards;
 }
+
+/* PWA Standalone Safe-Area & Disabled Button States */
+.kk-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.kk-btn.hidden {
+  display: none;
+}
+
+.kk-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.kk-safe-bottom {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}

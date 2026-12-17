@@ -1,0 +1,102 @@
+{
+  "id": "./",
+  "name": "Kisan Khata — FarmLedger",
+  "short_name": "Kisan Khata",
+  "description": "Offline-first farm ledger for crops, land allocation, godam stock, mandi sales, udhaar bahi, and zero-knowledge encrypted backup.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f2f5f3",
+  "theme_color": "#174d2a",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": ["finance", "business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Record Entry (+ Kharcha / Bikri)",
+      "short_name": "+ Entry",
+      "description": "Log a new farm expense, godam purchase, or mandi sale",
+      "url": "./index.html#entry",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Khata Bahi (Udhaar & Ledger)",
+      "short_name": "Ledger",
+      "description": "View transactions and settle pending Udhaar",
+      "url": "./index.html#ledger",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Godam & Input Store",
+      "short_name": "Godam",
+      "description": "Check Urea, DAP, Diesel, Seeds, and harvest warehouse",
+      "url": "./index.html#godam",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Ask Hisaab (Sahayak)",
+      "short_name": "Ask Hisaab",
+      "description": "Ask crop and farm accounting questions offline",
+      "url": "./index.html#assistant",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

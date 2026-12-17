@@ -2,40 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kisan Khata (FarmLedger) — Fragmented Multi-Tab Prototype</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <!-- Google Fonts: Inter & Noto Sans Devanagari -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kisan Khata (FarmLedger) — Offline Farm Ledger</title>
+  <meta name="description" content="Kisan Khata (FarmLedger) — Offline-first farm accounting, crop land allocation, godam stock, mandi sales, udhaar bahi, and zero-knowledge encrypted backup." />
+  <meta name="theme-color" content="#174d2a" />
+  <meta name="application-name" content="Kisan Khata" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kisan Khata" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <!-- Google Fonts (optional online enhancement; falls back cleanly offline) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans Devanagari', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            kisan: {
-              50: '#f2f8f4',
-              100: '#dfeee4',
-              200: '#c0ddcb',
-              500: '#2d7a47',
-              600: '#1f6336',
-              700: '#174d2a',
-              800: '#123d22',
-              900: '#0d2e19',
-            }
-          }
-        }
-      }
-    };
-  </script>
+  <!-- Self-Contained Offline Styles -->
+  <link rel="stylesheet" href="css/tailwind.css" />
   <link rel="stylesheet" href="css/design-system.css" />
+  <!-- Chart.js (non-blocking; crops tab uses native Canvas 2D fallback if offline) -->
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -43,7 +32,7 @@
   <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
 
   <!-- UNIFORM TOP IDENTITY HEADER -->
-  <header class="bg-gradient-to-r from-kisan-800 via-kisan-700 to-kisan-600 text-white shadow-md">
+  <header class="kk-safe-top bg-gradient-to-r from-kisan-800 via-kisan-700 to-kisan-600 text-white shadow-md">
     <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
@@ -70,6 +59,12 @@
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
+        <span id="pwaOfflineBadge" class="hidden kk-btn kk-btn-sm bg-amber-400 text-slate-950 border-amber-300" title="Working offline with on-device IndexedDB">
+          📡 Offline
+        </span>
+        <button id="pwaInstallBtn" type="button" onclick="KisanKhata.pwa.promptInstall()" class="hidden kk-btn kk-btn-sm bg-white text-kisan-900 border-white">
+          📲 Install App
+        </button>
         <button id="headerSyncStatusBtn" onclick="KisanKhata.actions.switchTab('backup')" class="kk-btn kk-btn-sm bg-black/25 hover:bg-black/35 text-emerald-200 border-white/20">
           💾 Local DB
         </button>
@@ -85,6 +80,16 @@
       </div>
     </div>
   </header>
+
+  <!-- PWA SERVICE WORKER UPDATE BANNER -->
+  <div id="pwaUpdateBanner" class="hidden bg-slate-900 text-white border-b border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 py-2 flex items-center justify-between gap-3 text-xs">
+      <span class="font-bold text-emerald-300">✨ New update available for offline Kisan Khata!</span>
+      <button type="button" onclick="KisanKhata.pwa.applyUpdate()" class="kk-btn kk-btn-sm kk-btn-amber shrink-0">
+        Update App ↻
+      </button>
+    </div>
+  </div>
 
   <!-- STICKY GLOBAL SCOPE BAR + DISTRIBUTED TAB RAIL -->
   <div class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
@@ -122,9 +127,9 @@
   </main>
 
   <!-- UNIFORM FOOTER -->
-  <footer class="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
+  <footer class="kk-safe-bottom border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
     <div class="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span class="font-semibold">Kisan Khata (FarmLedger) • Fragmented Multi-Tab Prototype 🇮🇳</span>
+      <span class="font-semibold">Kisan Khata (FarmLedger) • Offline-First PWA 🇮🇳</span>
       <button onclick="KisanKhata.actions.resetDemo()" class="text-xs font-bold text-slate-400 hover:text-rose-600 underline">
         Clear All Data (Clean Slate)
       </button>
@@ -403,6 +408,29 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 7: iOS SAFARI INSTALL INSTRUCTIONS           -->
+  <!-- ===================================================================== -->
+  <div id="pwaIosInstallModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-kisan-800 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">📲 Install Kisan Khata on iPhone/iPad</h3>
+          <p class="text-xs text-kisan-200">Run offline directly from your Home Screen</p>
+        </div>
+        <button type="button" onclick="KisanKhata.pwa.closeIosInstallModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-3 text-xs text-slate-700">
+        <div class="bg-kisan-50 border border-kisan-200 rounded-xl p-3 space-y-2">
+          <p class="font-bold text-kisan-900">1. Tap the <strong>Share</strong> button (□↑) in Safari's toolbar.</p>
+          <p class="font-bold text-kisan-900">2. Scroll down and tap <strong>Add to Home Screen</strong>.</p>
+          <p class="text-slate-600">3. Open <strong>Kisan Khata</strong> from your Home Screen — your farm data works offline!</p>
+        </div>
+        <button type="button" onclick="KisanKhata.pwa.closeIosInstallModal()" class="kk-btn kk-btn-md kk-btn-primary w-full">Got It ✓</button>
+      </div>
+    </div>
+  </div>
+
   <!-- APPLICATION SCRIPTS (Classic ordered loading works on both file:// and HTTP) -->
   <script defer src="js/data.js"></script>
   <script defer src="js/local-db.js"></script>
@@ -410,6 +438,7 @@
   <script defer src="js/supabase-sync.js"></script>
   <script defer src="js/store.js"></script>
   <script defer src="js/ui-kit.js"></script>
+  <script defer src="js/pwa.js"></script>
   <script defer src="js/tabs/overview.js"></script>
   <script defer src="js/tabs/crops.js"></script>
   <script defer src="js/tabs/godam.js"></script>
