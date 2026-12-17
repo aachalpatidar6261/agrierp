@@ -13,6 +13,62 @@
     return (isNeg ? '-₹' : '₹') + absStr;
   }
 
+  function formatRateWithUnit(rate, unit) {
+    const unitRaw = String(unit || '').trim().toLowerCase();
+    const rateUnit =
+      unitRaw === 'bags'
+        ? 'bag'
+        : unitRaw === 'liters'
+        ? 'liter'
+        : unitRaw || 'unit';
+    return `${formatINR(Math.round(Number(rate) || 0))}/${rateUnit}`;
+  }
+
+  function getCropStatusDisplay(metrics) {
+    const bikri = Number(metrics && metrics.totalRevenue) || 0;
+    const lagat = Number(metrics && metrics.totalExpense) || 0;
+    const net = Number(metrics && metrics.netProfit) || 0;
+
+    if (bikri === 0 && lagat === 0) {
+      return {
+        valueText: formatINR(0),
+        netProfitColText: '—',
+        netProfitColorCls: 'text-slate-500',
+        label: 'Abhi Koi Entry Nahi',
+        colorCls: 'text-slate-600',
+        sublabelColorCls: 'text-slate-400'
+      };
+    }
+    if (bikri === 0 && lagat > 0) {
+      return {
+        valueText: formatINR(lagat),
+        netProfitColText: '—',
+        netProfitColorCls: 'text-slate-500',
+        label: 'Lagat (Stock Baaki)',
+        colorCls: 'text-amber-600',
+        sublabelColorCls: 'text-amber-700'
+      };
+    }
+    if (bikri > 0 && bikri < lagat) {
+      return {
+        valueText: formatINR(net),
+        netProfitColText: formatINR(net),
+        netProfitColorCls: 'text-rose-700',
+        label: 'Nuksan / Loss',
+        colorCls: 'text-rose-700',
+        sublabelColorCls: 'text-rose-600'
+      };
+    }
+    return {
+      valueText: formatINR(net),
+      netProfitColText: `+${formatINR(net)}`,
+      netProfitColorCls: 'text-emerald-700',
+      label: 'Munafa',
+      colorCls: 'text-emerald-700',
+      sublabelColorCls: 'text-emerald-600'
+    };
+  }
+
   function escapeHtml(str) {
     return String(str || '').replace(/[&<>"']/g, (m) => ({
       '&': '&amp;',
@@ -67,49 +123,55 @@
   }
 
   // Uniform KPI Tile across all tabs
-  function renderKpiCard({ label, sublabel, value, tone = 'neutral', badge = '', onClick = '' }) {
+  function renderKpiCard({ label, sublabel, value, tone = 'neutral', badge = '', onClick = '', hint = '' }) {
     const toneMap = {
       neutral: {
         card: 'bg-white border-slate-200',
         label: 'text-slate-600',
         dot: 'bg-slate-400',
-        val: 'text-slate-900'
+        val: 'text-slate-900',
+        hover: 'hover:border-slate-300 hover:bg-slate-50/60'
       },
       rose: {
         card: 'bg-white border-rose-200/80',
         label: 'text-rose-700',
         dot: 'bg-rose-500',
-        val: 'text-rose-700'
+        val: 'text-rose-700',
+        hover: 'hover:border-rose-300 hover:bg-rose-50/40'
       },
       green: {
         card: 'bg-white border-kisan-200/80',
         label: 'text-kisan-700',
         dot: 'bg-kisan-500',
-        val: 'text-kisan-700'
+        val: 'text-kisan-700',
+        hover: 'hover:border-kisan-300 hover:bg-kisan-50/40'
       },
       profit: {
         card: 'bg-emerald-50 border-emerald-300',
         label: 'text-emerald-800',
         dot: 'bg-emerald-500',
-        val: 'text-emerald-800'
+        val: 'text-emerald-800',
+        hover: 'hover:border-emerald-400'
       },
       loss: {
         card: 'bg-rose-50 border-rose-300',
         label: 'text-rose-800',
         dot: 'bg-rose-500',
-        val: 'text-rose-800'
+        val: 'text-rose-800',
+        hover: 'hover:border-rose-400'
       },
       amber: {
         card: 'bg-amber-50 border-amber-300',
         label: 'text-amber-900',
         dot: 'bg-amber-500',
-        val: 'text-amber-900'
+        val: 'text-amber-900',
+        hover: 'hover:border-amber-400'
       }
     };
 
     const t = toneMap[tone] || toneMap.neutral;
-    const clickableCls = onClick ? 'cursor-pointer hover:shadow-md active:scale-[0.99] transition' : '';
-    const clickAttr = onClick ? `onclick="${onClick}"` : '';
+    const clickableCls = onClick ? `cursor-pointer hover:shadow-md ${t.hover} active:scale-[0.99] transition` : '';
+    const clickAttr = onClick ? `style="cursor: pointer;" onclick="${onClick}"` : '';
 
     return `
       <div ${clickAttr} class="kk-kpi ${t.card} ${clickableCls}">
@@ -123,6 +185,7 @@
         <div class="mt-2">
           <div class="text-lg sm:text-xl font-extrabold tabular-nums tracking-tight ${t.val}">${escapeHtml(value)}</div>
           <div class="text-[11px] text-slate-500 font-medium mt-0.5">${escapeHtml(sublabel)}</div>
+          ${hint ? `<div class="text-[11px] font-extrabold ${t.label} mt-1.5">${escapeHtml(hint)}</div>` : ''}
         </div>
       </div>
     `;
@@ -224,6 +287,8 @@
 
   KK.ui = {
     formatINR,
+    formatRateWithUnit,
+    getCropStatusDisplay,
     escapeHtml,
     getTodayFormatted,
     showToast,

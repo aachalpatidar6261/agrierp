@@ -232,6 +232,108 @@
       };
     },
 
+    getKulKharchaBreakdown(period = this.state.selectedPeriod, cropId = this.state.selectedCropId) {
+      const periodCrops = this.getCropsForPeriod(period);
+      const cropMap = new Map(periodCrops.map((c) => [c.id, c]));
+      const allCrops = cropId === 'ALL';
+
+      const items = [];
+      let excludedStoreTransferCount = 0;
+      let excludedStoreTransferTotal = 0;
+
+      this.state.transactions.forEach((t) => {
+        if (allCrops) {
+          if (t.type === 'expense') {
+            if (!cropMap.has(t.cropId)) return;
+            const amt = Number(t.amount) || 0;
+            if (this.isFromStoreExpense(t)) {
+              excludedStoreTransferCount += 1;
+              excludedStoreTransferTotal += amt;
+              return;
+            }
+            const crop = cropMap.get(t.cropId);
+            items.push({
+              tx: t,
+              date: t.date || '',
+              category: t.category || 'Other',
+              description: t.title || '',
+              targetLabel: crop ? `${crop.icon} ${crop.hindiName}` : 'Crop',
+              isGodamPurchase: false,
+              amount: amt
+            });
+          } else if (t.type === 'store_purchase') {
+            if (period !== 'FY 2026-27' && t.season !== period) return;
+            items.push({
+              tx: t,
+              date: t.date || '',
+              category: t.category || 'Urea/Khad',
+              description: t.title || '',
+              targetLabel: '🏚️ Godam Stock',
+              isGodamPurchase: true,
+              amount: Number(t.amount) || 0
+            });
+          }
+        } else if (t.type === 'expense' && t.cropId === cropId && cropMap.has(t.cropId)) {
+          const crop = cropMap.get(t.cropId);
+          items.push({
+            tx: t,
+            date: t.date || '',
+            category: t.category || 'Other',
+            description: t.title || '',
+            targetLabel: crop ? `${crop.icon} ${crop.hindiName}` : 'Crop',
+            isGodamPurchase: false,
+            amount: Number(t.amount) || 0
+          });
+        }
+      });
+
+      const totalAmount = items.reduce((sum, it) => sum + it.amount, 0);
+
+      const categoryMeta = {
+        Seed: { icon: '🌱', label: 'Seed (Beej)' },
+        'Urea/Khad': { icon: '🧪', label: 'Urea / Khad' },
+        'Diesel/Machinery': { icon: '🚜', label: 'Tractor / Diesel' },
+        Mazdoor: { icon: '👷', label: 'Mazdoor' },
+        Bijli: { icon: '⚡', label: 'Bijli / Pani' },
+        Dawai: { icon: '🧴', label: 'Dawai / Spray' },
+        'Old Lagat': { icon: '🏚️', label: 'Old Stock Lagat' }
+      };
+
+      const catTotals = new Map();
+      items.forEach((it) => {
+        const key = it.category || 'Other';
+        const meta = categoryMeta[key] || { icon: '💸', label: key };
+        const cur = catTotals.get(key) || {
+          key,
+          icon: meta.icon,
+          label: meta.label,
+          total: 0,
+          count: 0
+        };
+        cur.total += it.amount;
+        cur.count += 1;
+        catTotals.set(key, cur);
+      });
+
+      const categories = Array.from(catTotals.values()).sort(
+        (a, b) => b.total - a.total || b.count - a.count || a.label.localeCompare(b.label)
+      );
+
+      const selectedCrop = !allCrops ? this.getCropById(cropId) : null;
+      return {
+        period,
+        cropId,
+        scopeLabel: `${period} • ${selectedCrop ? selectedCrop.hindiName : 'All Crops'}`,
+        allCrops,
+        categoryMeta,
+        categories,
+        items: [...items].reverse(),
+        totalAmount,
+        excludedStoreTransferCount,
+        excludedStoreTransferTotal
+      };
+    },
+
     getStoreTotals(period = this.state.selectedPeriod) {
       const s = this.state.store || {};
       const coreItems = [s.Urea, s.DAP, s.Diesel].filter(Boolean);

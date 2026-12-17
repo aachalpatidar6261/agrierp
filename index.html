@@ -373,6 +373,36 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 6: KUL KHARCHA BREAKDOWN                     -->
+  <!-- ===================================================================== -->
+  <div id="kharchaBreakdownModal" onclick="if (event.target === this) KisanKhata.modals.closeKharchaBreakdown()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-rose-700 text-white flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h3 id="modalBreakdownTitle" class="text-base font-extrabold leading-tight">Kul Kharcha Breakdown</h3>
+          <p id="modalBreakdownSubtitle" class="text-xs text-rose-100 mt-0.5 truncate">Itemized farm expense summary</p>
+        </div>
+        <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold shrink-0">✕</button>
+      </div>
+
+      <div id="modalBreakdownBody" class="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- Populated dynamically by KisanKhata.modals.openKharchaBreakdown() -->
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Grand Total (Matches Kul Kharcha)</div>
+          <div id="modalBreakdownGrandTotal" class="text-lg font-extrabold tabular-nums text-amber-300">₹0</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown(); KisanKhata.actions.goToLedger('expense');" class="kk-btn kk-btn-sm bg-white/10 hover:bg-white/20 text-white border-white/20">Open Khata Bahi →</button>
+          <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown()" class="kk-btn kk-btn-sm bg-white text-slate-900 border-white font-extrabold">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- APPLICATION SCRIPTS (Classic ordered loading works on both file:// and HTTP) -->
   <script defer src="js/data.js"></script>
   <script defer src="js/local-db.js"></script>

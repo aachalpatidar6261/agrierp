@@ -1014,15 +1014,14 @@
 
     if (allowZeroSeedDirect) {
       const qtyText = document.getElementById('entryDirectQty')?.value.trim() || '';
-      const rawNote = document.getElementById('entryDirectNote')?.value.trim() || '';
-      const note = amount === 0 && /^ghar\s*ka\s*beej$/i.test(rawNote) ? '' : rawNote;
+      const note = document.getElementById('entryDirectNote')?.value.trim() || '';
       const targetCrop = createdNewCrop || store.getCropById(cropId);
       const targetName = targetCrop ? targetCrop.hindiName : 'Crop';
       const qtyPart = qtyText ? ` (${qtyText})` : '';
-      const notePart = note ? (amount === 0 ? ` • ${note}` : ` - ${note}`) : '';
+      const notePart = note ? ` - ${note}` : '';
       title =
         amount === 0
-          ? `Seed Sown: ${targetName}${qtyPart} — Ghar ka Beej (₹0)${notePart}`
+          ? `Seed Sown: ${targetName}${qtyPart} — Ghar ka Beej (₹0)`
           : `Seed Purchase: ${targetName}${qtyPart}${notePart || ' (Direct Cash)'}`;
     }
 
@@ -1227,7 +1226,7 @@
             <input type="number" id="entryOldQty" step="0.5" min="0.5" required placeholder="e.g., 18" class="kk-input border-amber-400" />
           </div>
           <div>
-            <label class="kk-label">Past Lump-Sum Cost (₹)</label>
+            <label class="kk-label">Kul Lagat (₹)</label>
             <input type="number" id="entryOldCost" min="0" placeholder="Optional e.g. 15000" class="kk-input" />
           </div>
         </div>

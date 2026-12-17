@@ -110,7 +110,7 @@
             ${visibleCrops
               .map((crop) => {
                 const m = store.getCropMetrics(crop.id);
-                const isProfit = m.netProfit >= 0;
+                const status = ui.getCropStatusDisplay(m);
                 const catEntries = Object.entries(m.categoryBreakdown);
 
                 return `
@@ -142,18 +142,18 @@
                       </div>
 
                       <!-- 3-Col Financial Strip -->
-                      <div class="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs">
-                        <div>
+                      <div class="grid grid-cols-3 items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs">
+                        <div class="text-left">
                           <span class="text-[10px] font-bold text-slate-500 uppercase block">Total Lagat</span>
                           <span class="font-extrabold text-rose-700 text-sm tabular-nums">${ui.formatINR(m.totalExpense)}</span>
                         </div>
-                        <div>
+                        <div class="text-center">
                           <span class="text-[10px] font-bold text-slate-500 uppercase block">Total Bikri</span>
                           <span class="font-extrabold text-kisan-700 text-sm tabular-nums">${ui.formatINR(m.totalRevenue)}</span>
                         </div>
                         <div class="text-right">
-                          <span class="text-[10px] font-bold text-slate-500 uppercase block">${isProfit ? 'Munafa' : 'Net Hisaab'}</span>
-                          <span class="font-extrabold tabular-nums ${isProfit ? 'text-emerald-700' : 'text-rose-700'} text-sm">${ui.formatINR(m.netProfit)}</span>
+                          <span class="text-[10px] font-bold text-slate-500 uppercase block">Net Profit</span>
+                          <span class="font-extrabold tabular-nums ${status.netProfitColorCls} text-sm">${ui.escapeHtml(status.netProfitColText)}</span>
                         </div>
                       </div>
 

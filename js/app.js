@@ -461,6 +461,108 @@
       this.closeEditTx();
       renderActiveTab();
       KK.ui.showToast('Updated transaction entry ✓', 'success');
+    },
+
+    openKharchaBreakdown() {
+      const { store, ui } = KK;
+      const b = store.getKulKharchaBreakdown();
+      const titleEl = document.getElementById('modalBreakdownTitle');
+      const subEl = document.getElementById('modalBreakdownSubtitle');
+      const bodyEl = document.getElementById('modalBreakdownBody');
+      const totalEl = document.getElementById('modalBreakdownGrandTotal');
+
+      if (titleEl) titleEl.textContent = `Kul Kharcha Breakdown — ${b.scopeLabel}`;
+      if (subEl) {
+        subEl.textContent = b.allCrops
+          ? `${b.items.length} contributing entr${b.items.length === 1 ? 'y' : 'ies'} • Excludes internal Godam transfers`
+          : `${b.items.length} entr${b.items.length === 1 ? 'y' : 'ies'} • Crop-level Lagat Breakdown`;
+      }
+      if (totalEl) totalEl.textContent = ui.formatINR(b.totalAmount);
+
+      if (bodyEl) {
+        if (b.items.length === 0) {
+          bodyEl.innerHTML = ui.renderEmptyState({
+            icon: '💸',
+            title: 'No Expenses in Active Filter',
+            subtitle: `Koi kharcha entry "${b.scopeLabel}" mein abhi nahi mili.`
+          });
+        } else {
+          const excludedBannerHtml =
+            b.allCrops && b.excludedStoreTransferCount > 0
+              ? `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 font-semibold">
+                  ℹ️ ${b.excludedStoreTransferCount} internal Godam-to-field transfer(s) (${ui.formatINR(b.excludedStoreTransferTotal)}) excluded so bulk Godam purchases are not double-counted.
+                </div>`
+              : '';
+
+          const catHtml = b.categories
+            .map((c) => {
+              const pct = b.totalAmount > 0 ? Math.round((c.total / b.totalAmount) * 100) : 0;
+              return `
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 font-extrabold text-slate-900 min-w-0">
+                      <span>${c.icon}</span>
+                      <span class="truncate">${ui.escapeHtml(c.label)}</span>
+                      <span class="text-[10px] font-bold text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded-full">${c.count}</span>
+                    </div>
+                    <div class="font-extrabold text-rose-700 tabular-nums shrink-0">${ui.formatINR(c.total)} <span class="text-[10px] font-semibold text-slate-400">(${pct}%)</span></div>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div class="h-full rounded-full bg-rose-500" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          const listHtml = b.items
+            .map((it) => {
+              const meta = b.categoryMeta[it.category] || { icon: '💸', label: it.category || 'Other' };
+              return `
+                <div class="py-2.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[10px] font-bold text-slate-500">${ui.escapeHtml(it.date)}</span>
+                      <span class="text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-md">${meta.icon} ${ui.escapeHtml(meta.label)}</span>
+                      <span class="text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md">${ui.escapeHtml(it.targetLabel)}</span>
+                    </div>
+                    <div class="text-xs font-bold text-slate-800">${ui.escapeHtml(it.description)}</div>
+                  </div>
+                  <div class="text-sm font-extrabold tabular-nums text-rose-700 shrink-0">${ui.formatINR(it.amount)}</div>
+                </div>
+              `;
+            })
+            .join('');
+
+          bodyEl.innerHTML = `
+            ${excludedBannerHtml}
+            <section class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Section 1 — Category Summary (Highest to Lowest)</h4>
+                <span class="text-[11px] font-bold text-slate-500">${b.categories.length} categor${b.categories.length === 1 ? 'y' : 'ies'}</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${catHtml}
+              </div>
+            </section>
+            <section class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Section 2 — Itemized Expense List</h4>
+                <span class="text-[11px] font-bold text-slate-500">${b.items.length} entr${b.items.length === 1 ? 'y' : 'ies'}</span>
+              </div>
+              <div class="border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white">
+                ${listHtml}
+              </div>
+            </section>
+          `;
+        }
+      }
+
+      document.getElementById('kharchaBreakdownModal').classList.remove('hidden');
+    },
+
+    closeKharchaBreakdown() {
+      document.getElementById('kharchaBreakdownModal').classList.add('hidden');
     }
   };
 

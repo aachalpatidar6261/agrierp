@@ -113,7 +113,6 @@
                 : item.name === 'Diesel'
                 ? 'own_tractor'
                 : 'use';
-              const unitLabel = item.unit === 'Bags' ? 'Bag' : item.unit === 'Liters' ? 'Liter' : item.unit;
 
               return `
                 <article class="kk-card kk-card-interactive p-4 flex flex-col justify-between gap-3">
@@ -128,7 +127,7 @@
                             <h4 class="text-sm font-extrabold text-slate-900">${ui.escapeHtml(item.name)}</h4>
                             ${isSeed ? '<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">Seed</span>' : ''}
                           </div>
-                          <p class="text-[11px] text-slate-500">Avg: ₹${Math.round(item.avgCost)} / ${ui.escapeHtml(unitLabel)}</p>
+                          <p class="text-[11px] text-slate-500">Avg: ${ui.escapeHtml(ui.formatRateWithUnit(item.avgCost, item.unit))}</p>
                         </div>
                       </div>
                       <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isLow ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200'}">

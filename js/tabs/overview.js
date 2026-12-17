@@ -37,7 +37,9 @@
           label: 'Kul Kharcha',
           sublabel: 'Total Lagat + Store',
           value: ui.formatINR(summary.sumKharcha),
-          tone: 'rose'
+          tone: 'rose',
+          hint: 'Breakdown dekhein →',
+          onClick: 'KisanKhata.modals.openKharchaBreakdown()'
         })}
         ${ui.renderKpiCard({
           label: 'Kul Kamai',
@@ -78,7 +80,7 @@
               : summary.crops
                   .map((c) => {
                     const m = store.getCropMetrics(c.id);
-                    const cls = m.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700';
+                    const status = ui.getCropStatusDisplay(m);
                     return `
                       <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
                         <div class="flex items-center gap-2 min-w-0">
@@ -89,8 +91,8 @@
                           </div>
                         </div>
                         <div class="text-right shrink-0">
-                          <div class="text-xs font-extrabold tabular-nums ${cls}">${ui.formatINR(m.netProfit)}</div>
-                          <div class="text-[10px] text-slate-400">${m.netProfit >= 0 ? 'Munafa' : 'Lagat'}</div>
+                          <div class="text-xs font-extrabold tabular-nums ${status.colorCls}">${ui.escapeHtml(status.valueText)}</div>
+                          <div class="text-[10px] font-semibold ${status.sublabelColorCls}">${ui.escapeHtml(status.label)}</div>
                         </div>
                       </div>
                     `;
@@ -119,18 +121,22 @@
               </div>`
             : `<div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 flex-1 items-center">
                 ${activeInputs
-                  .map(
-                    (item) => `
+                  .map((item) => {
+                    const totalVal = Math.round((Number(item.qty) || 0) * (Number(item.avgCost) || 0));
+                    return `
                     <div class="bg-slate-900 text-white rounded-xl p-3 border border-slate-800">
-                      <div class="flex items-center justify-between">
+                      <div class="flex items-center justify-between gap-2">
                         <span>${item.icon}</span>
-                        <span class="text-[10px] text-slate-400">₹${Math.round(item.avgCost)}</span>
+                        <span class="text-[10px] font-semibold text-slate-400 tabular-nums">${ui.escapeHtml(ui.formatRateWithUnit(item.avgCost, item.unit))}</span>
                       </div>
                       <div class="text-base font-extrabold tabular-nums mt-1.5">${item.qty} <span class="text-[11px] text-amber-300">${ui.escapeHtml(item.unit)}</span></div>
-                      <div class="text-[11px] font-bold text-slate-300">${ui.escapeHtml(item.name)}</div>
+                      <div class="flex items-center justify-between gap-2 mt-1">
+                        <span class="text-[11px] font-bold text-slate-300 truncate">${ui.escapeHtml(item.name)}</span>
+                        <span class="text-[11px] font-extrabold text-emerald-300 tabular-nums shrink-0">Total: ${ui.escapeHtml(ui.formatINR(totalVal))}</span>
+                      </div>
                     </div>
-                  `
-                  )
+                  `;
+                  })
                   .join('')}
               </div>`
         }
