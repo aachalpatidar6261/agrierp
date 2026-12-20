@@ -77,7 +77,8 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 5.5rem;
+  min-height: 5.75rem;
+  height: 100%;
 }
 
 /* Uniform Form Controls */
@@ -194,6 +195,42 @@ body {
   background-color: #e2e8f0;
 }
 
+/* Subtle Icon Action Button (Edit Crop, etc.) */
+.kk-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  background-color: transparent;
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.kk-icon-btn:hover {
+  background-color: #e2e8f0;
+  border-color: var(--kk-border-strong);
+}
+
+.kk-icon-btn:active {
+  background-color: #cbd5e1;
+  transform: scale(0.92);
+}
+
+.kk-icon-btn:focus-visible {
+  outline: none;
+  background-color: #e2e8f0;
+  border-color: var(--kk-brand-600);
+  box-shadow: 0 0 0 2px rgba(31, 99, 54, 0.18);
+}
+
 /* Uniform Distributed Navigation Tabs */
 .kk-tab-btn {
   display: flex;
@@ -287,4 +324,99 @@ body {
 
 .kk-safe-bottom {
   padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Diary Quick-Tap Helper Chips (Thumb-Friendly, High Contrast) */
+.kk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.8rem;
+  border-radius: var(--kk-radius-pill);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--kk-border-strong);
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.kk-chip:active {
+  transform: scale(0.95);
+}
+
+.kk-chip-crop {
+  background-color: var(--kk-brand-50);
+  color: var(--kk-brand-800);
+  border-color: var(--kk-brand-200);
+}
+.kk-chip-crop:hover {
+  background-color: var(--kk-brand-100);
+}
+
+.kk-chip-cat {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-color: var(--kk-border-strong);
+}
+.kk-chip-cat:hover {
+  background-color: #e2e8f0;
+}
+
+/* Pending Amount Yellow Pill Button ("₹ Daalein") */
+.kk-pending-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: var(--kk-radius-pill);
+  background-color: #fde047;
+  color: #422006;
+  border: 1px solid #eab308;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(66, 32, 6, 0.1);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.kk-pending-pill:hover {
+  background-color: #facc15;
+}
+.kk-pending-pill:active {
+  transform: scale(0.96);
+}
+
+/* Subtle Final/Locked Badge */
+.kk-locked-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--kk-radius-pill);
+  background-color: var(--kk-brand-50);
+  color: var(--kk-brand-700);
+  border: 1px solid var(--kk-brand-200);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.overscroll-contain {
+  overscroll-behavior: contain;
+}
+
+.kk-modal-panel-tall {
+  max-height: 95vh;
+}
+
+.kk-chip-suggest {
+  height: 1.875rem;
+  padding: 0 0.55rem;
+  font-size: 0.7rem;
+  gap: 0.25rem;
+  white-space: nowrap;
 }

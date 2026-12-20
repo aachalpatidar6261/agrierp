@@ -94,10 +94,12 @@
     },
 
     notifyBackupTabIfActive() {
+      const st = KK.store && KK.store.state;
+      const inBackupView =
+        st &&
+        (st.activeTab === 'backup' || (st.activeTab === 'more' && st.moreSubTab === 'backup'));
       if (
-        KK.store &&
-        KK.store.state &&
-        KK.store.state.activeTab === 'backup' &&
+        inBackupView &&
         KK.app &&
         typeof KK.app.renderActiveTab === 'function'
       ) {
@@ -246,7 +248,12 @@
 
       if (this.isIOS) {
         const modal = document.getElementById('pwaIosInstallModal');
-        if (modal) modal.classList.remove('hidden');
+        if (modal) {
+          modal.classList.remove('hidden');
+          if (KK.modals && typeof KK.modals.syncScrollLock === 'function') {
+            KK.modals.syncScrollLock();
+          }
+        }
         return;
       }
 
@@ -257,7 +264,12 @@
 
     closeIosInstallModal() {
       const modal = document.getElementById('pwaIosInstallModal');
-      if (modal) modal.classList.add('hidden');
+      if (modal) {
+        modal.classList.add('hidden');
+        if (KK.modals && typeof KK.modals.syncScrollLock === 'function') {
+          KK.modals.syncScrollLock();
+        }
+      }
     },
 
     applyUpdate() {

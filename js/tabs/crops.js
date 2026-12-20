@@ -14,15 +14,6 @@
     const seasonCrops = store.getCropsForPeriod(period);
     const visibleCrops = store.getFilteredCrops();
 
-    const headerHtml = ui.renderTabHeader({
-      icon: '🌾',
-      title: 'Crops & Land (Fasalein & Zameen)',
-      subtitle: `${land.totalLand} Bigha Total • ${period}`,
-      actionsHtml: `
-        <button onclick="KisanKhata.modals.openAddCrop()" class="kk-btn kk-btn-sm kk-btn-primary">+ Nayi Fasal</button>
-      `
-    });
-
     const kpisHtml = `
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         ${ui.renderKpiCard({
@@ -79,7 +70,7 @@
             <h3 class="text-sm font-extrabold text-slate-900">🗺️ Zameen Allocation Breakdown</h3>
             <p class="text-xs text-slate-500">${period === 'FY 2026-27' ? 'Multi-season acreage sum' : `${land.totalLand} Bigha Farm Footprint`}</p>
           </div>
-          <button onclick="KisanKhata.modals.openAddCrop()" class="kk-btn kk-btn-sm kk-btn-ghost">+ Allocate Land</button>
+          <button type="button" onclick="KisanKhata.modals.openAddCrop()" class="kk-btn kk-btn-sm kk-btn-primary">+ Nayi Fasal</button>
         </div>
 
         <div class="flex flex-col sm:flex-row items-center gap-5 pt-1">
@@ -196,7 +187,6 @@
 
     return `
       <div class="space-y-4 animate-kk-panel">
-        ${headerHtml}
         ${kpisHtml}
         ${landCardHtml}
         <section class="space-y-3">

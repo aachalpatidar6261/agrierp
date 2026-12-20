@@ -10,14 +10,16 @@
     const navEl = document.getElementById('distributedTabBar');
     if (!navEl) return;
 
-    const activeTab = KK.store.state.activeTab || 'overview';
+    const activeTab = KK.store.state.activeTab || 'diary';
     const udhaar = KK.store.getAllUdhaarItems();
+    const pendingAmtCount = KK.store.getPendingAmountItems('FY 2026-27', 'ALL').length;
+    const hisaabBadgeCount = udhaar.count + pendingAmtCount;
 
     navEl.innerHTML = KK.TABS.map((tab) => {
       const isActive = tab.id === activeTab;
       const badgeHtml =
-        tab.id === 'ledger' && udhaar.count > 0
-          ? `<span class="ml-0.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950">${udhaar.count}</span>`
+        tab.id === 'hisaab' && hisaabBadgeCount > 0
+          ? `<span class="ml-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950">${hisaabBadgeCount}</span>`
           : '';
 
       return `
@@ -30,7 +32,7 @@
           <span class="text-base leading-none">${tab.icon}</span>
           <span class="flex flex-col items-start leading-tight">
             <span>${tab.label}${badgeHtml}</span>
-            <span class="text-[10px] font-medium opacity-70 hidden sm:inline">${tab.sub}</span>
+            <span class="text-[10px] font-medium opacity-75 hidden sm:inline">${tab.sub}</span>
           </span>
         </button>
       `;
@@ -47,19 +49,9 @@
     if (nameEl) nameEl.textContent = store.state.farmerName || 'My Farm';
     if (landEl) landEl.textContent = store.state.totalLandBigha;
 
-    const syncBtn = document.getElementById('headerSyncStatusBtn');
-    if (syncBtn && KK.sync) {
-      const cfg = KK.sync.config;
-      syncBtn.textContent = cfg.cloudBackupEnabled
-        ? `☁️ ${cfg.lastSyncStatus || 'Cloud On'}`
-        : '💾 Local DB';
-    }
     if (KK.pwa && typeof KK.pwa.updateDomControls === 'function') {
       KK.pwa.updateDomControls();
     }
-
-    const periodSelect = document.getElementById('globalPeriodFilter');
-    if (periodSelect) periodSelect.value = period;
 
     if (
       !store.state.selectedCropId ||
@@ -70,13 +62,16 @@
       store.save();
     }
 
+    const periodSelect = document.getElementById('globalPeriodFilter');
+    if (periodSelect) periodSelect.value = period;
+
     const cropSelect = document.getElementById('globalCropFilter');
     if (cropSelect) {
-      let html = `<option value="ALL">🌾 All Crops (${periodCrops.length})</option>`;
+      let html = `<option value="ALL">🌾 Sabhi Fasalein (${periodCrops.length})</option>`;
       periodCrops.forEach((c) => {
         html += `<option value="${c.id}">${c.icon} ${ui.escapeHtml(c.name)} (${ui.escapeHtml(c.hindiName)})</option>`;
       });
-      html += `<option value="__ADD_NEW__">➕ Add New Crop (+ Nayi Fasal)</option>`;
+      html += `<option value="__ADD_NEW__">➕ Nayi Fasal Jodein (+ Add Crop)</option>`;
       cropSelect.innerHTML = html;
       cropSelect.value = store.state.selectedCropId || 'ALL';
     }
@@ -95,14 +90,14 @@
   }
 
   function renderActiveTab() {
-    const activeTab = KK.store.state.activeTab || 'overview';
+    const activeTab = KK.store.state.activeTab || 'diary';
     const panel = document.getElementById('tabPanelContainer');
     if (!panel) return;
 
     renderTopNavTabs();
     renderGlobalFilters();
 
-    const tabModule = KK.tabs[activeTab] || KK.tabs.overview;
+    const tabModule = KK.tabs[activeTab] || KK.tabs.diary;
     panel.innerHTML = tabModule.render();
     if (typeof tabModule.afterRender === 'function') {
       tabModule.afterRender();
@@ -122,7 +117,20 @@
   // --- Global Actions ---
   KK.actions = {
     switchTab(tabId) {
-      if (!KK.TABS.some((t) => t.id === tabId)) tabId = 'overview';
+      const legacyMap = {
+        overview: 'diary',
+        ledger: 'hisaab',
+        crops: 'more',
+        godam: 'more',
+        entry: 'more',
+        backup: 'more',
+        assistant: 'more'
+      };
+      if (['crops', 'godam', 'entry', 'backup'].includes(tabId)) {
+        KK.store.state.moreSubTab = tabId;
+      }
+      if (legacyMap[tabId]) tabId = legacyMap[tabId];
+      if (!KK.TABS.some((t) => t.id === tabId)) tabId = 'diary';
       KK.store.state.activeTab = tabId;
       KK.store.save();
       syncHashFromTab(tabId);
@@ -130,23 +138,39 @@
       global.scrollTo({ top: 0, behavior: 'smooth' });
     },
 
+    openMoreSection(subTab = 'crops') {
+      KK.store.state.moreSubTab = subTab;
+      KK.store.state.activeTab = 'more';
+      KK.store.save();
+      syncHashFromTab('more');
+      renderActiveTab();
+      global.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    setMoreSubTab(subTab) {
+      KK.store.state.moreSubTab = subTab;
+      KK.store.save();
+      renderActiveTab();
+    },
+
     goToEntry(subTab = 'kharcha', prefill = {}) {
       KK.store.state.entrySubTab = subTab;
-      KK.store.state.activeTab = 'entry';
+      KK.store.state.moreSubTab = 'entry';
+      KK.store.state.activeTab = 'more';
       KK.store.save();
       if (KK.tabs.entry && typeof KK.tabs.entry.applyPrefill === 'function') {
         KK.tabs.entry.applyPrefill(prefill);
       }
-      syncHashFromTab('entry');
+      syncHashFromTab('more');
       renderActiveTab();
       global.scrollTo({ top: 0, behavior: 'smooth' });
     },
 
     goToLedger(filter = 'ALL') {
       KK.store.state.ledgerFilter = filter;
-      KK.store.state.activeTab = 'ledger';
+      KK.store.state.activeTab = 'hisaab';
       KK.store.save();
-      syncHashFromTab('ledger');
+      syncHashFromTab('hisaab');
       renderActiveTab();
       global.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -192,11 +216,23 @@
     },
 
     askCropSummary(cropHindiName) {
-      KK.store.state.activeTab = 'assistant';
+      const match = KK.store.state.crops.find(
+        (c) =>
+          (c.hindiName || '').toLowerCase() === String(cropHindiName || '').toLowerCase() ||
+          (c.name || '').toLowerCase() === String(cropHindiName || '').toLowerCase()
+      );
+      if (match) {
+        KK.store.setCropFilter(match.id);
+      }
+      KK.store.state.activeTab = 'hisaab';
       KK.store.save();
-      syncHashFromTab('assistant');
-      KK.tabs.assistant.ask(`${cropHindiName} ka poora hisaab batao`);
+      syncHashFromTab('hisaab');
+      renderActiveTab();
       global.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    openInlineAmount(txId) {
+      KK.modals.openPendingAmount(txId);
     },
 
     settleUdhaar(txId) {
@@ -215,25 +251,73 @@
 
     resetDemo() {
       KK.store.resetDemo();
-      syncHashFromTab('overview');
+      syncHashFromTab('diary');
       renderActiveTab();
       KK.ui.showToast('All farm data cleared to a clean slate.', 'info');
     }
   };
 
-  // --- Shared Lightweight Modals (Add Crop & Add Harvest) ---
+  function syncModalBodyLock() {
+    const hasOpenModal = Boolean(document.querySelector('[id$="Modal"]:not(.hidden)'));
+    document.body.classList.toggle('overflow-hidden', hasOpenModal);
+  }
+
+  function setModalVisible(id, visible) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle('hidden', !visible);
+    syncModalBodyLock();
+  }
+
+  // --- Shared Lightweight Modals (Add / Edit Crop & Add Harvest) ---
   KK.modals = {
+    syncScrollLock: syncModalBodyLock,
+
     openAddCrop(prefill = {}) {
       const season = KK.store.getActiveSeasonForWrite();
+      document.getElementById('modalCropId').value = '';
+      document.getElementById('modalCropTitle').textContent = '+ Nayi Fasal Jodein (Add Crop)';
+      document.getElementById('modalCropSubtitle').textContent = 'Allocate Bigha from Khali Zameen';
+      document.getElementById('modalCropSubmitBtn').textContent = 'Create Crop & Allocate Land ✓';
+      document.getElementById('modalCropSuggestions').classList.remove('hidden');
+
       document.getElementById('modalCropSeason').value = season;
       document.getElementById('modalCropName').value = prefill.en || '';
       document.getElementById('modalCropHindi').value = prefill.hi || '';
       this.updateLandHint();
-      document.getElementById('addCropModal').classList.remove('hidden');
+      setModalVisible('addCropModal', true);
+    },
+
+    openEditCrop(cropId) {
+      const crop = KK.store.getCropById(cropId);
+      if (!crop) return;
+
+      document.getElementById('modalCropId').value = crop.id;
+      document.getElementById('modalCropTitle').textContent = `Edit Fasal / Crop: ${crop.name}`;
+      document.getElementById('modalCropSubtitle').textContent = 'Update crop details & Bigha allocation';
+      document.getElementById('modalCropSubmitBtn').textContent = 'Save Changes ✓';
+      document.getElementById('modalCropSuggestions').classList.add('hidden');
+
+      const seasonSelect = document.getElementById('modalCropSeason');
+      const hasSeasonOpt = Array.from(seasonSelect.options).some((o) => o.value === crop.season);
+      if (!hasSeasonOpt && crop.season) {
+        const opt = document.createElement('option');
+        opt.value = crop.season;
+        opt.textContent = crop.season;
+        seasonSelect.appendChild(opt);
+      }
+      seasonSelect.value = crop.season || KK.store.getActiveSeasonForWrite();
+
+      document.getElementById('modalCropName').value = crop.name || '';
+      document.getElementById('modalCropHindi').value = crop.hindiName || '';
+      document.getElementById('modalCropBigha').value = crop.bigha;
+      this.updateLandHint();
+      setModalVisible('addCropModal', true);
     },
 
     closeAddCrop() {
-      document.getElementById('addCropModal').classList.add('hidden');
+      document.getElementById('modalCropId').value = '';
+      setModalVisible('addCropModal', false);
     },
 
     fillSuggestion(en, hi) {
@@ -243,25 +327,50 @@
 
     updateLandHint() {
       const season = document.getElementById('modalCropSeason').value;
-      const used = KK.store.getCropsForPeriod(season).reduce((s, c) => s + c.bigha, 0);
-      const avail = Math.max(0, +(KK.store.state.totalLandBigha - used).toFixed(2));
-      document.getElementById('modalCropLandHint').textContent =
-        `Available Khali Zameen in ${season}: ${avail} Bigha (Total: ${KK.store.state.totalLandBigha} Bigha)`;
-      document.getElementById('modalCropBigha').value = avail > 0 ? Math.min(2, avail) : 1;
+      const editingCropId = document.getElementById('modalCropId').value.trim() || null;
+      const { totalLand, available } = KK.store.getAvailableBigha(season, editingCropId);
+      const bighaInput = document.getElementById('modalCropBigha');
+
+      if (bighaInput) {
+        bighaInput.max = String(available);
+      }
+
+      document.getElementById('modalCropLandHint').textContent = editingCropId
+        ? `Available Khali Zameen in ${season} (excl. this crop): ${available} Bigha (Total: ${totalLand} Bigha)`
+        : `Available Khali Zameen in ${season}: ${available} Bigha (Total: ${totalLand} Bigha)`;
+
+      if (!editingCropId && bighaInput) {
+        bighaInput.value = available > 0 ? Math.min(2, available) : 1;
+      }
     },
 
-    submitNewCrop(e) {
+    submitCropForm(e) {
       e.preventDefault();
-      const res = KK.store.addCrop({
+      const editingCropId = document.getElementById('modalCropId').value.trim();
+      const payload = {
         name: document.getElementById('modalCropName').value.trim(),
         hindiName: document.getElementById('modalCropHindi').value.trim(),
         season: document.getElementById('modalCropSeason').value,
         bigha: parseFloat(document.getElementById('modalCropBigha').value) || 0
-      });
+      };
+
+      const res = editingCropId
+        ? KK.store.updateCrop(editingCropId, payload)
+        : KK.store.addCrop(payload);
+
       if (!res.ok) return KK.ui.showToast(res.error, 'error');
       this.closeAddCrop();
       renderActiveTab();
-      KK.ui.showToast(`${res.crop.name} (${res.crop.hindiName}) added with ${res.crop.bigha} Bigha!`, 'success');
+      KK.ui.showToast(
+        editingCropId
+          ? `Updated ${res.crop.name} (${res.crop.hindiName}) — ${res.crop.bigha} Bigha ✓`
+          : `${res.crop.name} (${res.crop.hindiName}) added with ${res.crop.bigha} Bigha!`,
+        'success'
+      );
+    },
+
+    submitNewCrop(e) {
+      return this.submitCropForm(e);
     },
 
     openHarvest(cropId) {
@@ -272,11 +381,11 @@
       document.getElementById('modalHarvestSubtitle').textContent =
         `${crop.icon} ${crop.name} (${crop.hindiName}) • Current Godam: ${rem} Qtl`;
       document.getElementById('modalHarvestQty').value = '';
-      document.getElementById('harvestModal').classList.remove('hidden');
+      setModalVisible('harvestModal', true);
     },
 
     closeHarvest() {
-      document.getElementById('harvestModal').classList.add('hidden');
+      setModalVisible('harvestModal', false);
     },
 
     submitHarvest(e) {
@@ -293,11 +402,11 @@
     openFarmSetup() {
       document.getElementById('modalFarmName').value = KK.store.state.farmerName || 'My Farm';
       document.getElementById('modalFarmLand').value = KK.store.state.totalLandBigha || 10;
-      document.getElementById('farmSetupModal').classList.remove('hidden');
+      setModalVisible('farmSetupModal', true);
     },
 
     closeFarmSetup() {
-      document.getElementById('farmSetupModal').classList.add('hidden');
+      setModalVisible('farmSetupModal', false);
     },
 
     submitFarmSetup(e) {
@@ -313,6 +422,10 @@
     openDeleteTx(txId) {
       const tx = KK.store.getTransactionById(txId);
       if (!tx) return;
+      if (KK.store.isEntryLocked(tx)) {
+        KK.ui.showToast('Yeh entry 🔒 Final (lock) hai. Delete nahi ho sakti.', 'error');
+        return;
+      }
       document.getElementById('modalDeleteTxId').value = tx.id;
       document.getElementById('modalDeleteTxTitle').textContent = tx.title;
       const amt = tx.type === 'sale' ? tx.netPayable : tx.amount;
@@ -327,11 +440,11 @@
       } else {
         impactBox.classList.add('hidden');
       }
-      document.getElementById('deleteTxModal').classList.remove('hidden');
+      setModalVisible('deleteTxModal', true);
     },
 
     closeDeleteTx() {
-      document.getElementById('deleteTxModal').classList.add('hidden');
+      setModalVisible('deleteTxModal', false);
     },
 
     confirmDeleteTx() {
@@ -349,6 +462,14 @@
     openEditTx(txId) {
       const tx = KK.store.getTransactionById(txId);
       if (!tx) return;
+      if (KK.store.isEntryLocked(tx)) {
+        KK.ui.showToast('Yeh entry 🔒 Final (lock) hai. Edit nahi ho sakti.', 'error');
+        return;
+      }
+      if (tx.status === 'pending_amount' || tx.amount === null) {
+        this.openPendingAmount(txId);
+        return;
+      }
       document.getElementById('modalEditTxId').value = tx.id;
       document.getElementById('modalEditTxType').value = tx.type;
 
@@ -381,12 +502,15 @@
         document.getElementById('modalEditMetaRow').classList.toggle('hidden', isStoreBuy);
 
         const cropSelect = document.getElementById('modalEditCropId');
-        cropSelect.innerHTML = KK.store.state.crops
-          .map(
-            (c) =>
-              `<option value="${c.id}" ${c.id === tx.cropId ? 'selected' : ''}>${c.icon} ${KK.ui.escapeHtml(c.name)} (${KK.ui.escapeHtml(c.hindiName)})</option>`
-          )
-          .join('');
+        const generalOpt = `<option value="__GENERAL__" ${!tx.cropId ? 'selected' : ''}>🌾 General / Common</option>`;
+        cropSelect.innerHTML =
+          generalOpt +
+          KK.store.state.crops
+            .map(
+              (c) =>
+                `<option value="${c.id}" ${c.id === tx.cropId ? 'selected' : ''}>${c.icon} ${KK.ui.escapeHtml(c.name)} (${KK.ui.escapeHtml(c.hindiName)})</option>`
+            )
+            .join('');
 
         document.getElementById('modalEditCategory').value = tx.category || 'Seed';
         document.getElementById('modalEditStatus').value = tx.paymentStatus || 'Paid';
@@ -404,18 +528,18 @@
         }
 
         document.getElementById('modalEditTitle').value = tx.title || '';
-        document.getElementById('modalEditAmount').value = tx.amount || 0;
+        document.getElementById('modalEditAmount').value = tx.amount != null ? tx.amount : '';
         document.getElementById('modalEditDate').value = tx.date || '';
         document.getElementById('modalEditTitle').required = true;
         document.getElementById('modalEditAmount').required = true;
         document.getElementById('modalEditDate').required = true;
       }
 
-      document.getElementById('editTxModal').classList.remove('hidden');
+      setModalVisible('editTxModal', true);
     },
 
     closeEditTx() {
-      document.getElementById('editTxModal').classList.add('hidden');
+      setModalVisible('editTxModal', false);
     },
 
     onEditQtyChange() {
@@ -466,28 +590,27 @@
       KK.ui.showToast('Updated transaction entry ✓', 'success');
     },
 
-    openKharchaBreakdown() {
-      const { store, ui } = KK;
-      const b = store.getKulKharchaBreakdown();
+    renderBreakdownModal(b, { title, subtitle, totalLabel, showLedgerBtn, emptySubtitle }) {
+      const { ui } = KK;
       const titleEl = document.getElementById('modalBreakdownTitle');
       const subEl = document.getElementById('modalBreakdownSubtitle');
       const bodyEl = document.getElementById('modalBreakdownBody');
+      const totalLabelEl = document.getElementById('modalBreakdownTotalLabel');
       const totalEl = document.getElementById('modalBreakdownGrandTotal');
+      const ledgerBtn = document.getElementById('modalBreakdownLedgerBtn');
 
-      if (titleEl) titleEl.textContent = `Kul Kharcha Breakdown — ${b.scopeLabel}`;
-      if (subEl) {
-        subEl.textContent = b.allCrops
-          ? `${b.items.length} contributing entr${b.items.length === 1 ? 'y' : 'ies'} • Excludes internal Godam transfers`
-          : `${b.items.length} entr${b.items.length === 1 ? 'y' : 'ies'} • Crop-level Lagat Breakdown`;
-      }
+      if (titleEl) titleEl.textContent = title;
+      if (subEl) subEl.textContent = subtitle;
+      if (totalLabelEl) totalLabelEl.textContent = totalLabel;
       if (totalEl) totalEl.textContent = ui.formatINR(b.totalAmount);
+      if (ledgerBtn) ledgerBtn.classList.toggle('hidden', !showLedgerBtn);
 
       if (bodyEl) {
         if (b.items.length === 0) {
           bodyEl.innerHTML = ui.renderEmptyState({
             icon: '💸',
-            title: 'No Expenses in Active Filter',
-            subtitle: `Koi kharcha entry "${b.scopeLabel}" mein abhi nahi mili.`
+            title: 'No Expenses Found',
+            subtitle: emptySubtitle
           });
         } else {
           const excludedBannerHtml =
@@ -521,6 +644,13 @@
           const listHtml = b.items
             .map((it) => {
               const meta = b.categoryMeta[it.category] || { icon: '💸', label: it.category || 'Other' };
+              const rightHtml = it.isPending
+                ? `<div class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs font-extrabold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">Baaki ₹</span>
+                    <button type="button" onclick="KisanKhata.modals.openPendingAmount('${ui.escapeHtml(it.tx.id)}')" class="kk-pending-pill">₹ Daalein</button>
+                  </div>`
+                : `<div class="text-sm font-extrabold tabular-nums text-rose-700 shrink-0">${ui.formatINR(it.amount)}</div>`;
+
               return `
                 <div class="py-2.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div class="min-w-0 space-y-1">
@@ -531,7 +661,7 @@
                     </div>
                     <div class="text-xs font-bold text-slate-800">${ui.escapeHtml(it.description)}</div>
                   </div>
-                  <div class="text-sm font-extrabold tabular-nums text-rose-700 shrink-0">${ui.formatINR(it.amount)}</div>
+                  ${rightHtml}
                 </div>
               `;
             })
@@ -561,25 +691,130 @@
         }
       }
 
-      document.getElementById('kharchaBreakdownModal').classList.remove('hidden');
+      setModalVisible('kharchaBreakdownModal', true);
+    },
+
+    openKharchaBreakdown() {
+      this._breakdownCropId = null;
+      const b = KK.store.getKulKharchaBreakdown();
+      this.renderBreakdownModal(b, {
+        title: `Kul Kharcha Breakdown — ${b.scopeLabel}`,
+        subtitle: b.allCrops
+          ? `${b.items.length} contributing entr${b.items.length === 1 ? 'y' : 'ies'} • Excludes internal Godam transfers`
+          : `${b.items.length} entr${b.items.length === 1 ? 'y' : 'ies'} • Crop-level Lagat Breakdown`,
+        totalLabel: 'Grand Total (Matches Kul Kharcha)',
+        showLedgerBtn: true,
+        emptySubtitle: `Koi kharcha entry "${b.scopeLabel}" mein abhi nahi mili.`
+      });
+    },
+
+    openCropBreakdown(cropId) {
+      const b = KK.store.getCropKharchaBreakdown(cropId);
+      if (!b) return;
+      this._breakdownCropId = cropId;
+      const pendingNote = b.pendingCount > 0 ? ` • ${b.pendingCount} Baaki ₹` : '';
+      this.renderBreakdownModal(b, {
+        title: `${b.cropDisplayName} — Kharcha Breakdown`,
+        subtitle: `${b.items.length} contributing ${b.items.length === 1 ? 'entry' : 'entries'} • ${b.crop.bigha} Bigha${pendingNote}`,
+        totalLabel: `Total Kharcha (${b.cropDisplayName})`,
+        showLedgerBtn: false,
+        emptySubtitle: `${b.cropDisplayName} mein abhi koi kharcha entry nahi hai.`
+      });
     },
 
     closeKharchaBreakdown() {
-      document.getElementById('kharchaBreakdownModal').classList.add('hidden');
+      this._breakdownCropId = null;
+      setModalVisible('kharchaBreakdownModal', false);
+    },
+
+    openClearData() {
+      setModalVisible('clearDataModal', true);
+    },
+
+    closeClearData() {
+      setModalVisible('clearDataModal', false);
+    },
+
+    confirmClearData() {
+      this.closeClearData();
+      KK.actions.resetDemo();
+    },
+
+    openPendingAmount(txId) {
+      const tx = KK.store.getTransactionById(txId);
+      if (!tx) return;
+      if (KK.store.isEntryLocked(tx)) {
+        KK.ui.showToast('Yeh entry pehle se 🔒 Final (lock) hai.', 'info');
+        return;
+      }
+
+      const crop = tx.cropId ? KK.store.getCropById(tx.cropId) : null;
+      const cropText = crop
+        ? `${crop.icon || '🌾'} ${crop.hindiName || crop.name}`
+        : `🌾 ${tx.cropLabel || 'General / Common'}`;
+
+      document.getElementById('modalPendingTxId').value = tx.id;
+      document.getElementById('modalPendingCrop').textContent = cropText;
+      document.getElementById('modalPendingCategory').textContent = tx.category || 'Other (Anya)';
+      document.getElementById('modalPendingDesc').textContent = tx.title || '';
+
+      const amtInput = document.getElementById('modalPendingAmountInput');
+      amtInput.value = '';
+      setModalVisible('pendingAmountModal', true);
+      setTimeout(() => amtInput.focus(), 20);
+    },
+
+    closePendingAmount() {
+      document.getElementById('modalPendingTxId').value = '';
+      setModalVisible('pendingAmountModal', false);
+    },
+
+    submitPendingAmount(e) {
+      e.preventDefault();
+      const txId = document.getElementById('modalPendingTxId').value;
+      const amount = document.getElementById('modalPendingAmountInput').value;
+      const res = KK.store.setPendingAmount(txId, amount);
+      if (!res.ok) {
+        KK.ui.showToast(res.error, 'error');
+        return;
+      }
+      this.closePendingAmount();
+      renderActiveTab();
+      const breakdownModal = document.getElementById('kharchaBreakdownModal');
+      if (this._breakdownCropId && breakdownModal && !breakdownModal.classList.contains('hidden')) {
+        this.openCropBreakdown(this._breakdownCropId);
+      }
+      KK.ui.showToast(
+        `₹${res.tx.amount.toLocaleString('en-IN')} save aur 🔒 Final lock ho gaya ✓`,
+        'success'
+      );
     }
   };
 
   function resolveTabFromLocation() {
-    const hashTab = (global.location.hash || '').replace('#', '').trim();
-    if (hashTab && KK.TABS.some((t) => t.id === hashTab)) {
-      return hashTab;
-    }
+    const legacyMap = {
+      overview: 'diary',
+      ledger: 'hisaab',
+      crops: 'more',
+      godam: 'more',
+      entry: 'more',
+      backup: 'more',
+      assistant: 'more'
+    };
+    const normalizeRoute = (rawTab) => {
+      if (!rawTab) return '';
+      if (['crops', 'godam', 'entry', 'backup'].includes(rawTab)) {
+        KK.store.state.moreSubTab = rawTab;
+      }
+      const mapped = legacyMap[rawTab] || rawTab;
+      return KK.TABS.some((t) => t.id === mapped) ? mapped : '';
+    };
+    const hashTab = normalizeRoute((global.location.hash || '').replace('#', '').trim());
+    if (hashTab) return hashTab;
     try {
       const params = new URLSearchParams(global.location.search || '');
-      const qTab = (params.get('tab') || '').trim();
-      if (qTab && KK.TABS.some((t) => t.id === qTab)) {
-        return qTab;
-      }
+      const qTab = normalizeRoute((params.get('tab') || '').trim());
+      if (qTab) return qTab;
     } catch (_) {}
     return '';
   }
@@ -603,11 +838,30 @@
   };
 
   global.addEventListener('hashchange', () => {
-    const hashTab = (global.location.hash || '').replace('#', '').trim();
-    if (hashTab && KK.TABS.some((t) => t.id === hashTab) && KK.store.state.activeTab !== hashTab) {
-      KK.store.state.activeTab = hashTab;
-      KK.store.save();
-      renderActiveTab();
+    const rawHash = (global.location.hash || '').replace('#', '').trim();
+    if (!rawHash) return;
+    KK.actions.switchTab(rawHash);
+  });
+
+  global.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const stack = [
+      ['pendingAmountModal', () => KK.modals.closePendingAmount()],
+      ['clearDataModal', () => KK.modals.closeClearData()],
+      ['pwaIosInstallModal', () => KK.pwa && KK.pwa.closeIosInstallModal()],
+      ['kharchaBreakdownModal', () => KK.modals.closeKharchaBreakdown()],
+      ['deleteTxModal', () => KK.modals.closeDeleteTx()],
+      ['editTxModal', () => KK.modals.closeEditTx()],
+      ['farmSetupModal', () => KK.modals.closeFarmSetup()],
+      ['harvestModal', () => KK.modals.closeHarvest()],
+      ['addCropModal', () => KK.modals.closeAddCrop()]
+    ];
+    for (const [id, closeFn] of stack) {
+      const el = document.getElementById(id);
+      if (el && !el.classList.contains('hidden')) {
+        closeFn();
+        break;
+      }
     }
   });
 

@@ -281,13 +281,8 @@
                       </div>
                       <div>
                         <label class="kk-label">Quantity Used (${selectedSeed ? ui.escapeHtml(selectedSeed.unit) : 'kg'})</label>
-                        <input type="number" id="entrySeedUseQty" step="0.5" min="0.5" value="" placeholder="e.g., 10" oninput="KisanKhata.tabs.entry.recalcKharcha()" class="kk-input" />
-                        <div id="entrySeedStockWarn" class="hidden mt-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-bold flex items-center justify-between gap-2 flex-wrap"></div>
+                        <input type="number" id="entrySeedUseQty" step="0.5" min="0.5" max="${selectedSeed ? selectedSeed.qty : 0}" value="" required placeholder="Total balance: ${selectedSeed ? `${selectedSeed.qty} ${ui.escapeHtml(selectedSeed.unit)}` : '0 kg'}" oninput="KisanKhata.tabs.entry.onGodamQtyInput(this)" onchange="KisanKhata.tabs.entry.onGodamQtyInput(this)" class="kk-input" />
                       </div>
-                    </div>
-                    <div class="bg-white p-3 rounded-xl border border-emerald-200 text-xs flex justify-between">
-                      <span class="font-bold text-slate-600">Godam Balance: <strong class="text-kisan-700">${selectedSeed ? `${selectedSeed.qty} ${ui.escapeHtml(selectedSeed.unit)}` : '0'}</strong></span>
-                      <span class="font-bold text-slate-600">Avg Rate: <strong>₹${selectedSeed ? Math.round(selectedSeed.avgCost) : 0} / ${selectedSeed ? ui.escapeHtml(selectedSeed.unit) : 'kg'}</strong></span>
                     </div>
                   </div>`
               : `<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -331,8 +326,7 @@
             </div>
             <div>
               <label class="kk-label">Quantity (Bags)</label>
-              <input type="number" id="entryKhadQty" step="0.5" min="0.5" value="${rst ? '' : '2'}" placeholder="e.g., 2" oninput="KisanKhata.tabs.entry.recalcKharcha()" class="kk-input" />
-              <div id="entryKhadStockWarn" class="hidden mt-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-bold flex items-center justify-between gap-2 flex-wrap"></div>
+              <input type="number" id="entryKhadQty" step="0.5" min="1" ${formState.khadMode === 'use' ? `max="${sItem.qty}"` : ''} value="" required placeholder="${formState.khadMode === 'use' ? `Total balance: ${sItem.qty} Bags` : 'e.g., 2'}" oninput="KisanKhata.tabs.entry.onGodamQtyInput(this)" onchange="KisanKhata.tabs.entry.onGodamQtyInput(this)" class="kk-input" />
             </div>
           </div>
           ${
@@ -342,10 +336,7 @@
                   <input type="number" id="entryKhadRate" min="1" value="${rst ? '' : (formState.khadItem === 'DAP' ? 1350 : 270)}" placeholder="e.g., ${formState.khadItem === 'DAP' ? 1350 : 270}" oninput="KisanKhata.tabs.entry.recalcKharcha()" class="kk-input" />
                   <p class="text-[11px] text-amber-800 mt-1 font-medium">Adds bags to Godam Store & updates average bag cost.</p>
                 </div>`
-              : `<div class="bg-white p-3 rounded-xl border border-amber-200 text-xs flex justify-between">
-                  <span class="font-bold text-slate-600">Godam Balance: <strong class="text-kisan-700">${sItem.qty} Bags</strong></span>
-                  <span class="font-bold text-slate-600">Avg Rate: <strong>₹${Math.round(sItem.avgCost)} / bag</strong></span>
-                </div>`
+              : ''
           }
         </div>
       `;
@@ -366,21 +357,14 @@
           </div>
           ${
             formState.machineryMode === 'own_tractor'
-              ? `<div class="space-y-2.5">
-                  <div class="bg-white p-3 rounded-xl border border-sky-200 flex justify-between text-xs">
-                    <span class="font-bold text-slate-600">Store Diesel Balance:</span>
-                    <span class="font-extrabold text-sky-800">${diesel.qty} Liters (₹${Math.round(diesel.avgCost)}/L)</span>
+              ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="kk-label">Diesel Used (Liters)</label>
+                    <input type="number" id="entryMachLiters" step="0.5" min="1" max="${diesel.qty}" value="" required placeholder="Total balance: ${diesel.qty} Liters" oninput="KisanKhata.tabs.entry.onGodamQtyInput(this)" onchange="KisanKhata.tabs.entry.onGodamQtyInput(this)" class="kk-input" />
                   </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="kk-label">Diesel Used (Liters)</label>
-                      <input type="number" id="entryMachLiters" step="0.5" min="0.5" value="${rst ? '' : '10'}" placeholder="e.g., 10" oninput="KisanKhata.tabs.entry.recalcKharcha()" class="kk-input" />
-                      <div id="entryDieselStockWarn" class="hidden mt-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-bold flex items-center justify-between gap-2 flex-wrap"></div>
-                    </div>
-                    <div>
-                      <label class="kk-label">Work Note (Optional)</label>
-                      <input type="text" id="entryMachNote" value="" placeholder="e.g., Rotavator / Hakai" class="kk-input" />
-                    </div>
+                  <div>
+                    <label class="kk-label">Work Note (Optional)</label>
+                    <input type="text" id="entryMachNote" value="" placeholder="e.g., Rotavator / Hakai" class="kk-input" />
                   </div>
                 </div>`
               : formState.machineryMode === 'rented'
@@ -615,7 +599,6 @@
           <div id="entryKharchaPreviewTotal" class="text-2xl font-extrabold tabular-nums text-amber-300">₹0</div>
         </div>
 
-        <div id="entryKharchaStockFallbackWarn" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-bold flex items-center justify-between gap-2 flex-wrap"></div>
         <button type="submit" id="entryKharchaSubmitBtn" ${formState.isSaving ? 'disabled' : ''} class="kk-btn kk-btn-lg kk-btn-danger w-full disabled:opacity-50 disabled:cursor-not-allowed">${formState.isSaving ? 'Saved ✓' : 'Save Kharcha Entry ✓'}</button>
       </form>
     `;
@@ -712,31 +695,28 @@
       const seedItems = store.getStoreTotals().items.filter((i) => i.kind === 'seed');
       const selectedSeed = seedItems.find((s) => s.key === formState.seedItemKey) || seedItems[0] || null;
       return {
+        inputId: 'entrySeedUseQty',
         availableStoreQty: selectedSeed ? Number(selectedSeed.qty) || 0 : 0,
         unit: selectedSeed && selectedSeed.unit ? selectedSeed.unit : 'kg',
-        enteredQty: parseFloat(document.getElementById('entrySeedUseQty')?.value) || 0,
-        warnElId: 'entrySeedStockWarn',
-        buyAction: "KisanKhata.tabs.entry.setSeedMode('buy_seed')"
+        enteredQty: parseFloat(document.getElementById('entrySeedUseQty')?.value) || 0
       };
     }
     if (formState.cat === 'Urea/Khad' && formState.khadMode === 'use') {
       const sItem = store.state.store[formState.khadItem];
       return {
+        inputId: 'entryKhadQty',
         availableStoreQty: sItem ? Number(sItem.qty) || 0 : 0,
         unit: 'Bags',
-        enteredQty: parseFloat(document.getElementById('entryKhadQty')?.value) || 0,
-        warnElId: 'entryKhadStockWarn',
-        buyAction: "KisanKhata.tabs.entry.setKhadMode('buy')"
+        enteredQty: parseFloat(document.getElementById('entryKhadQty')?.value) || 0
       };
     }
     if (formState.cat === 'Diesel/Machinery' && formState.machineryMode === 'own_tractor') {
       const diesel = store.state.store.Diesel;
       return {
+        inputId: 'entryMachLiters',
         availableStoreQty: diesel ? Number(diesel.qty) || 0 : 0,
         unit: 'Liters',
-        enteredQty: parseFloat(document.getElementById('entryMachLiters')?.value) || 0,
-        warnElId: 'entryDieselStockWarn',
-        buyAction: "KisanKhata.tabs.entry.setMachineryMode('buy_diesel')"
+        enteredQty: parseFloat(document.getElementById('entryMachLiters')?.value) || 0
       };
     }
     return null;
@@ -789,41 +769,41 @@
     KK.app.renderActiveTab();
   }
 
-  function syncGodamStockValidation(amount) {
-    const { ui } = KK;
-    const warnIds = [
-      'entrySeedStockWarn',
-      'entryKhadStockWarn',
-      'entryDieselStockWarn',
-      'entryKharchaStockFallbackWarn'
-    ];
-    warnIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.classList.add('hidden');
-        el.innerHTML = '';
-      }
-    });
+  function applyGodamCustomValidity(check, inputEl) {
+    if (!inputEl || typeof inputEl.setCustomValidity !== 'function') return;
+    if (!check) {
+      inputEl.setCustomValidity('');
+      return;
+    }
+    const rawVal = String(inputEl.value || '').trim();
+    const val = parseFloat(rawVal);
 
+    if (check.availableStoreQty <= 0) {
+      inputEl.setCustomValidity(`Godam mein stock nahi hai (0 ${check.unit}).`);
+    } else if (rawVal !== '' && !Number.isNaN(val) && val > check.availableStoreQty) {
+      inputEl.setCustomValidity(`Sirf ${check.availableStoreQty} ${check.unit} bache hain.`);
+    } else {
+      inputEl.setCustomValidity('');
+    }
+  }
+
+  function syncGodamStockValidation(amount) {
     const check = getGodamStockCheck();
     const isStockError = Boolean(
       check && (check.availableStoreQty <= 0 || check.enteredQty > check.availableStoreQty)
     );
     const message = check
-      ? `Godam mein sirf ${check.availableStoreQty} ${check.unit} bacha hai`
+      ? check.availableStoreQty <= 0
+        ? `Godam mein stock nahi hai (0 ${check.unit}).`
+        : `Sirf ${check.availableStoreQty} ${check.unit} bache hain.`
       : '';
 
-    if (isStockError && check) {
-      const targetWarn =
-        document.getElementById(check.warnElId) ||
-        document.getElementById('entryKharchaStockFallbackWarn');
-      if (targetWarn) {
-        targetWarn.innerHTML = `
-          <span>⚠️ ${ui.escapeHtml(message)}</span>
-          <button type="button" onclick="${check.buyAction}" class="underline text-red-800 hover:text-red-950 font-extrabold whitespace-nowrap cursor-pointer">+ Stock Add Karein</button>
-        `;
-        targetWarn.classList.remove('hidden');
-      }
+    const khadInput = document.getElementById('entryKhadQty');
+    if (khadInput && (!check || check.inputId !== 'entryKhadQty')) {
+      khadInput.setCustomValidity('');
+    }
+    if (check) {
+      applyGodamCustomValidity(check, document.getElementById(check.inputId));
     }
 
     const isBlankSeedDirect =
@@ -831,19 +811,33 @@
       formState.seedMode === 'direct' &&
       !hasDirectSeedDetails(amount);
     const allowZeroSubmit =
-      formState.cat === 'Seed' &&
-      formState.seedMode === 'direct' &&
-      !(amount < 0) &&
-      !isBlankSeedDirect;
+      Boolean(check) ||
+      (formState.cat === 'Seed' &&
+        formState.seedMode === 'direct' &&
+        !(amount < 0) &&
+        !isBlankSeedDirect);
     const submitBtn = document.getElementById('entryKharchaSubmitBtn');
     if (submitBtn) {
       submitBtn.disabled = Boolean(
-        formState.isSaving || isStockError || (!allowZeroSubmit && !(amount > 0))
+        formState.isSaving || (!allowZeroSubmit && !(amount > 0))
       );
       submitBtn.textContent = formState.isSaving ? 'Saved ✓' : 'Save Kharcha Entry ✓';
     }
 
     return { isStockError, isBlankSeedDirect, message };
+  }
+
+  function onGodamQtyInput(inputEl) {
+    recalcKharcha();
+    const check = getGodamStockCheck();
+    if (!check || !inputEl) return;
+    applyGodamCustomValidity(check, inputEl);
+    const rawVal = String(inputEl.value || '').trim();
+    if (!rawVal) return;
+    const val = parseFloat(rawVal);
+    if (check.availableStoreQty <= 0 || (!Number.isNaN(val) && val > check.availableStoreQty)) {
+      inputEl.reportValidity();
+    }
   }
 
   function recalcKharcha() {
@@ -881,8 +875,13 @@
     const { amount } = computeKharcha();
     const stockValidation = syncGodamStockValidation(amount);
     const allowZeroSeedDirect = formState.cat === 'Seed' && formState.seedMode === 'direct';
-    if (stockValidation.isStockError) {
-      ui.showToast(stockValidation.message, 'error');
+    const allowZeroGodamUse = Boolean(getGodamStockCheck() && !stockValidation.isStockError && amount === 0);
+    const check = getGodamStockCheck();
+    if (stockValidation.isStockError && check) {
+      const targetInput = document.getElementById(check.inputId);
+      if (targetInput && typeof targetInput.reportValidity === 'function') {
+        targetInput.reportValidity();
+      }
       return;
     }
     if (stockValidation.isBlankSeedDirect) {
@@ -892,7 +891,7 @@
       );
       return;
     }
-    if (Number.isNaN(amount) || amount < 0 || (!allowZeroSeedDirect && !(amount > 0))) {
+    if (Number.isNaN(amount) || amount < 0 || (!allowZeroSeedDirect && !allowZeroGodamUse && !(amount > 0))) {
       ui.showToast('Please enter a valid non-zero amount.', 'error');
       return;
     }
@@ -1038,7 +1037,7 @@
       season,
       date,
       storeDeduction,
-      allowZero: allowZeroSeedDirect
+      allowZero: allowZeroSeedDirect || allowZeroGodamUse
     });
 
     if (!res.ok) return ui.showToast(res.error, 'error');
@@ -1353,6 +1352,7 @@
       const box = document.getElementById('entryOldNewBox');
       if (box) box.classList.toggle('hidden', val !== '__NEW__');
     },
+    onGodamQtyInput,
     recalcKharcha,
     submitKharcha,
     updateBikriHint,

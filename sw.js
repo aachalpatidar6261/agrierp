@@ -3,7 +3,7 @@
    Precaches the full app shell and handles offline navigation + CDN fallback.
    ========================================================================== */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v19';
 const APP_SHELL_CACHE = `kisan-khata-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kisan-khata-runtime-${CACHE_VERSION}`;
 
@@ -20,6 +20,9 @@ const PRECACHE_URLS = [
   './js/store.js',
   './js/ui-kit.js',
   './js/pwa.js',
+  './js/tabs/diary.js',
+  './js/tabs/hisaab.js',
+  './js/tabs/more.js',
   './js/tabs/overview.js',
   './js/tabs/crops.js',
   './js/tabs/godam.js',

@@ -80,7 +80,37 @@
   }
 
   function getTodayFormatted() {
-    return '14 Dec 2026';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const d = new Date();
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function getTodayDisplay() {
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const d = new Date();
+    return `${days[d.getDay()]}, ${getTodayFormatted()}`;
+  }
+
+  function getPeriodDisplayLabel(period) {
+    if (period === 'Rabi 2026-27') return 'Rabi 2026';
+    if (period === 'FY 2026-27') return 'Poora Saal (2026-27)';
+    return period || 'Rabi 2026';
+  }
+
+  function renderPendingAmountControl(txId) {
+    const safeId = escapeHtml(txId);
+    return `
+      <div class="mt-1.5">
+        <button
+          type="button"
+          onclick="KisanKhata.modals.openPendingAmount('${safeId}')"
+          class="kk-pending-pill"
+        >
+          ₹ Daalein
+        </button>
+      </div>
+    `;
   }
 
   function showToast(message, type = 'success') {
@@ -207,13 +237,12 @@
   }
 
   function renderTransactionRow(t, crop, opts = {}) {
-    const cropBadge = crop ? `${crop.icon} ${crop.hindiName}` : '🏚️ Godam Store';
-    const actionsHtml = opts.showActions
-      ? `<div class="flex items-center gap-1.5 mt-1.5">
-          <button type="button" onclick="KisanKhata.modals.openEditTx('${t.id}')" title="Edit entry" class="kk-btn kk-btn-sm kk-btn-ghost px-2.5 h-7 text-[11px]">✏️ Edit</button>
-          <button type="button" onclick="KisanKhata.modals.openDeleteTx('${t.id}')" title="Delete entry" class="kk-btn kk-btn-sm bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200 px-2.5 h-7 text-[11px]">🗑️ Delete</button>
-        </div>`
-      : '';
+    const cropBadge = crop
+      ? `${crop.icon} ${crop.hindiName}`
+      : t.type === 'store_purchase'
+      ? '🏚️ Godam Store'
+      : `🌾 ${t.cropLabel || 'General / Common'}`;
+    const isLocked = Boolean(KK.store && KK.store.isEntryLocked(t));
 
     if (t.type === 'sale') {
       return `
@@ -236,36 +265,52 @@
           </div>
           <div class="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
             <div>
-              <div class="text-base font-extrabold tabular-nums text-kisan-700">+${formatINR(t.netPayable)}</div>
+              <div class="flex items-center sm:justify-end gap-1.5">
+                <div class="text-base font-extrabold tabular-nums text-kisan-700">+${formatINR(t.netPayable)}</div>
+                ${isLocked ? '<span class="kk-locked-badge">🔒 Final</span>' : ''}
+              </div>
               <div class="text-[11px] font-semibold text-slate-400">Net Payable</div>
             </div>
-            ${actionsHtml}
           </div>
         </div>
       `;
     }
 
     const isUdhaar = t.paymentStatus === 'Udhaar';
+    const isPendingAmount =
+      !isLocked && (t.amount === null || t.amount === undefined || t.status === 'pending_amount');
     const isFromStore = KK.store && KK.store.isFromStoreExpense(t);
-    const isZeroHomeSeed = t.amount === 0 && /ghar ka beej/i.test(t.title || '');
-    const typeLabel = isZeroHomeSeed
+    const isZeroHomeSeed = !isPendingAmount && t.amount === 0 && /ghar ka beej/i.test(t.title || '');
+    const typeLabel = isPendingAmount
+      ? 'Baaki ₹'
+      : isZeroHomeSeed
       ? 'Home Seed (Sowing)'
       : t.type === 'store_purchase'
       ? 'Store Buy'
       : isFromStore
       ? 'From Godam (Crop Lagat)'
       : 'Field Lagat';
-    const amtText = t.amount === 0 ? formatINR(0) : `-${formatINR(t.amount)}`;
-    const amtTone = t.amount === 0 ? 'text-emerald-700' : 'text-rose-700';
+    const amtText = isPendingAmount
+      ? '₹ ?'
+      : t.amount === 0
+      ? formatINR(0)
+      : `-${formatINR(t.amount)}`;
+    const amtTone = isPendingAmount
+      ? 'text-amber-700'
+      : t.amount === 0
+      ? 'text-emerald-700'
+      : 'text-rose-700';
     return `
       <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
         <div class="min-w-0 space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg">${cropBadge}</span>
+            <span class="text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg">${escapeHtml(cropBadge)}</span>
             <span class="text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-md">${escapeHtml(t.category)}</span>
+            ${t.qtyText ? `<span class="text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md">${escapeHtml(t.qtyText)}</span>` : ''}
             <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(t.date)}</span>
           </div>
           <div class="text-sm font-bold text-slate-800">${escapeHtml(t.title)}</div>
+          ${isPendingAmount ? renderPendingAmountControl(t.id) : ''}
           ${
             isUdhaar
               ? `<button onclick="KisanKhata.actions.markExpensePaid('${t.id}')" class="mt-1 kk-btn kk-btn-sm kk-btn-amber">
@@ -276,10 +321,12 @@
         </div>
         <div class="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
           <div>
-            <div class="text-base font-extrabold tabular-nums ${amtTone}">${amtText}</div>
-            <div class="text-[11px] font-semibold text-slate-400">${typeLabel}</div>
+            <div class="flex items-center sm:justify-end gap-1.5">
+              <div class="text-base font-extrabold tabular-nums ${amtTone}">${amtText}</div>
+              ${isLocked ? '<span class="kk-locked-badge">🔒 Final</span>' : ''}
+            </div>
+            <div class="text-[11px] font-semibold ${isPendingAmount ? 'text-amber-700' : 'text-slate-400'}">${typeLabel}</div>
           </div>
-          ${actionsHtml}
         </div>
       </div>
     `;
@@ -291,6 +338,9 @@
     getCropStatusDisplay,
     escapeHtml,
     getTodayFormatted,
+    getTodayDisplay,
+    getPeriodDisplayLabel,
+    renderPendingAmountControl,
     showToast,
     renderTabHeader,
     renderKpiCard,

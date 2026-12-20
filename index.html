@@ -52,30 +52,24 @@
             <span>👨‍🌾 <strong id="headerFarmerName">My Farm</strong></span>
             <span class="opacity-60">•</span>
             <button type="button" onclick="KisanKhata.modals.openFarmSetup()" class="bg-black/25 hover:bg-black/35 px-2 py-0.5 rounded-full text-amber-200 font-bold transition">
-              Total: <span id="headerTotalLand">10</span> Bigha ✎
+              Total: <span id="headerTotalLand">10</span> Bigha
             </button>
           </p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
-        <span id="pwaOfflineBadge" class="hidden kk-btn kk-btn-sm bg-amber-400 text-slate-950 border-amber-300" title="Working offline with on-device IndexedDB">
+        <span id="pwaOfflineBadge" class="hidden kk-btn kk-btn-sm bg-amber-400 text-slate-950 border-amber-300" title="Working offline">
           📡 Offline
         </span>
         <button id="pwaInstallBtn" type="button" onclick="KisanKhata.pwa.promptInstall()" class="hidden kk-btn kk-btn-sm bg-white text-kisan-900 border-white">
           📲 Install App
         </button>
-        <button id="headerSyncStatusBtn" onclick="KisanKhata.actions.switchTab('backup')" class="kk-btn kk-btn-sm bg-black/25 hover:bg-black/35 text-emerald-200 border-white/20">
-          💾 Local DB
-        </button>
         <button id="globalUdhaarPill" onclick="KisanKhata.actions.goToLedger('udhaar')" class="hidden kk-btn kk-btn-sm bg-amber-100 text-amber-950 border-amber-300">
-          ⏳ Udhaar: <span id="globalUdhaarAmt" class="tabular-nums">₹0</span>
+          ⏳ Baaki Lena: <span id="globalUdhaarAmt" class="tabular-nums">₹0</span>
         </button>
-        <button onclick="KisanKhata.actions.goToEntry('oldstock')" class="kk-btn kk-btn-sm kk-btn-amber">
-          + Old Stock
-        </button>
-        <button onclick="KisanKhata.actions.resetDemo()" class="kk-btn kk-btn-sm bg-white/10 hover:bg-white/20 text-white border-white/20">
-          Clear Data
+        <button id="headerClearDataBtn" type="button" onclick="KisanKhata.modals.openClearData()" class="kk-btn kk-btn-sm bg-white/15 hover:bg-white/25 text-white border-white/25">
+          🗑️ Clear Data
         </button>
       </div>
     </div>
@@ -91,29 +85,11 @@
     </div>
   </div>
 
-  <!-- STICKY GLOBAL SCOPE BAR + DISTRIBUTED TAB RAIL -->
+  <!-- STICKY 3-TAB NAVIGATION (Directly under top header, locked in place) -->
   <div class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-    <div class="max-w-5xl mx-auto px-4 pt-2.5 pb-2 space-y-2.5">
-      <!-- Global Scope Selectors -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div>
-          <label for="globalPeriodFilter" class="kk-label mb-1">Season / Samay</label>
-          <select id="globalPeriodFilter" onchange="KisanKhata.actions.onPeriodChange(this.value)" class="kk-select py-2 text-xs sm:text-sm">
-            <option value="Rabi 2026-27">🌱 Rabi 2026-27 (Active)</option>
-            <option value="Kharif 2026">🌾 Kharif 2026 (Prev)</option>
-            <option value="FY 2026-27">📅 Full Year FY 2026-27</option>
-          </select>
-        </div>
-        <div>
-          <label for="globalCropFilter" class="kk-label mb-1">Fasal (Crop Filter)</label>
-          <select id="globalCropFilter" onchange="KisanKhata.actions.onCropFilterChange(this.value)" class="kk-select py-2 text-xs sm:text-sm bg-kisan-50 border-kisan-200 text-kisan-900">
-            <!-- Populated dynamically -->
-          </select>
-        </div>
-      </div>
-
-      <!-- Distributed Navigation Tabs -->
-      <nav id="distributedTabBar" role="tablist" aria-label="Primary Farm Modules" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-slate-100">
+    <div class="max-w-5xl mx-auto px-4 py-2">
+      <!-- 3-Tab Navigation Rail -->
+      <nav id="distributedTabBar" role="tablist" aria-label="Primary Farm Modules" class="grid grid-cols-3 gap-1.5">
         <!-- Rendered dynamically by app.js -->
       </nav>
     </div>
@@ -129,34 +105,33 @@
   <!-- UNIFORM FOOTER -->
   <footer class="kk-safe-bottom border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
     <div class="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span class="font-semibold">Kisan Khata (FarmLedger) • Offline-First PWA 🇮🇳</span>
-      <button onclick="KisanKhata.actions.resetDemo()" class="text-xs font-bold text-slate-400 hover:text-rose-600 underline">
-        Clear All Data (Clean Slate)
-      </button>
+      <span class="font-semibold">Kisan Khata (FarmLedger) • Offline Diary & Khata 🇮🇳</span>
+      <span class="text-[11px] text-slate-400">Works 100% Offline</span>
     </div>
   </footer>
 
   <!-- ===================================================================== -->
-  <!-- LIGHTWEIGHT SHARED MODAL 1: + ADD NEW CROP                            -->
+  <!-- LIGHTWEIGHT SHARED MODAL 1: + ADD / EDIT CROP                         -->
   <!-- ===================================================================== -->
-  <div id="addCropModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
-      <div class="px-5 py-4 bg-kisan-800 text-white flex items-center justify-between shrink-0">
+  <div id="addCropModal" onclick="if (event.target === this) KisanKhata.modals.closeAddCrop()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl kk-modal-panel-tall flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 bg-kisan-800 text-white flex items-center justify-between shrink-0">
         <div>
-          <h3 class="text-base font-extrabold leading-tight">+ Nayi Fasal Jodein (Add Crop)</h3>
-          <p class="text-xs text-kisan-200">Allocate Bigha from Khali Zameen</p>
+          <h3 id="modalCropTitle" class="text-base font-extrabold leading-tight">+ Nayi Fasal Jodein (Add Crop)</h3>
+          <p id="modalCropSubtitle" class="text-xs text-kisan-200">Allocate Bigha from Khali Zameen</p>
         </div>
-        <button onclick="KisanKhata.modals.closeAddCrop()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+        <button type="button" onclick="KisanKhata.modals.closeAddCrop()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
       </div>
 
-      <form onsubmit="KisanKhata.modals.submitNewCrop(event)" class="p-4 sm:p-5 overflow-y-auto space-y-4">
-        <div>
+      <form onsubmit="KisanKhata.modals.submitCropForm(event)" class="p-4 sm:p-4 overflow-y-auto overscroll-contain space-y-3">
+        <input type="hidden" id="modalCropId" value="" />
+        <div id="modalCropSuggestions">
           <label class="kk-label">Quick Suggestions (Tap to fill)</label>
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Onion','Pyaz')" class="kk-btn kk-btn-sm kk-btn-ghost">🧅 Onion (Pyaz)</button>
-            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Chickpea','Chana')" class="kk-btn kk-btn-sm kk-btn-ghost">🫘 Chickpea (Chana)</button>
-            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Mustard','Sarson')" class="kk-btn kk-btn-sm kk-btn-ghost">🌼 Mustard (Sarson)</button>
-            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Potato','Aloo')" class="kk-btn kk-btn-sm kk-btn-ghost">🥔 Potato (Aloo)</button>
+            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Onion','Pyaz')" class="kk-btn kk-chip-suggest kk-btn-ghost">🧅 Onion (Pyaz)</button>
+            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Chickpea','Chana')" class="kk-btn kk-chip-suggest kk-btn-ghost">🫘 Chickpea (Chana)</button>
+            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Mustard','Sarson')" class="kk-btn kk-chip-suggest kk-btn-ghost">🌼 Mustard (Sarson)</button>
+            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Potato','Aloo')" class="kk-btn kk-chip-suggest kk-btn-ghost">🥔 Potato (Aloo)</button>
           </div>
         </div>
 
@@ -178,13 +153,13 @@
           </div>
           <div>
             <label class="kk-label">Bigha Allocated *</label>
-            <input type="number" id="modalCropBigha" step="0.5" min="0.5" max="10" value="2" required class="kk-input" />
+            <input type="number" id="modalCropBigha" step="0.5" min="0.5" value="2" required class="kk-input" />
           </div>
         </div>
 
-        <div id="modalCropLandHint" class="bg-kisan-50 border border-kisan-200 rounded-xl p-3 text-xs font-bold text-kisan-900"></div>
+        <div id="modalCropLandHint" class="bg-kisan-50 border border-kisan-200 rounded-xl px-3 py-2.5 text-xs font-bold text-kisan-900"></div>
 
-        <button type="submit" class="kk-btn kk-btn-lg kk-btn-primary w-full">Create Crop & Allocate Land ✓</button>
+        <button type="submit" id="modalCropSubmitBtn" class="kk-btn kk-btn-lg kk-btn-primary w-full">Create Crop & Allocate Land ✓</button>
       </form>
     </div>
   </div>
@@ -192,7 +167,7 @@
   <!-- ===================================================================== -->
   <!-- LIGHTWEIGHT SHARED MODAL 2: + ADD HARVEST (UPAJ)                      -->
   <!-- ===================================================================== -->
-  <div id="harvestModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="harvestModal" onclick="if (event.target === this) KisanKhata.modals.closeHarvest()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-kisan-700 text-white flex items-center justify-between">
         <div>
@@ -216,7 +191,7 @@
   <!-- ===================================================================== -->
   <!-- LIGHTWEIGHT SHARED MODAL 3: FARM PROFILE & LAND SETUP                 -->
   <!-- ===================================================================== -->
-  <div id="farmSetupModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="farmSetupModal" onclick="if (event.target === this) KisanKhata.modals.closeFarmSetup()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-kisan-800 text-white flex items-center justify-between">
         <div>
@@ -243,7 +218,7 @@
   <!-- ===================================================================== -->
   <!-- LIGHTWEIGHT SHARED MODAL 4: EDIT TRANSACTION ENTRY                    -->
   <!-- ===================================================================== -->
-  <div id="editTxModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="editTxModal" onclick="if (event.target === this) KisanKhata.modals.closeEditTx()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
     <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
         <div>
@@ -253,7 +228,7 @@
         <button onclick="KisanKhata.modals.closeEditTx()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold">✕</button>
       </div>
 
-      <form onsubmit="KisanKhata.modals.submitEditTx(event)" class="p-4 sm:p-5 overflow-y-auto space-y-3.5">
+      <form onsubmit="KisanKhata.modals.submitEditTx(event)" class="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-3.5">
         <input type="hidden" id="modalEditTxId" />
         <input type="hidden" id="modalEditTxType" />
 
@@ -267,6 +242,13 @@
             <div id="modalEditCategoryCol">
               <label class="kk-label">Category</label>
               <select id="modalEditCategory" class="kk-select">
+                <option value="Labor (Mazdoor)">👷 Labor (Mazdoor)</option>
+                <option value="Machinery / Tractor">🚜 Machinery / Tractor</option>
+                <option value="Diesel">⛽ Diesel</option>
+                <option value="Fertilizer">🧪 Fertilizer / Khad</option>
+                <option value="Seeds">🌱 Seeds (Beej)</option>
+                <option value="Electricity">⚡ Electricity (Bijli)</option>
+                <option value="Other (Anya)">📝 Other (Anya)</option>
                 <option value="Seed">🌱 Seed (Beej)</option>
                 <option value="Urea/Khad">🧪 Urea / Khad</option>
                 <option value="Diesel/Machinery">🚜 Tractor / Diesel</option>
@@ -353,7 +335,7 @@
   <!-- ===================================================================== -->
   <!-- LIGHTWEIGHT SHARED MODAL 5: DELETE CONFIRMATION PROMPT                -->
   <!-- ===================================================================== -->
-  <div id="deleteTxModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="deleteTxModal" onclick="if (event.target === this) KisanKhata.modals.closeDeleteTx()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
         <div>
@@ -381,7 +363,7 @@
   <!-- ===================================================================== -->
   <!-- LIGHTWEIGHT SHARED MODAL 6: KUL KHARCHA BREAKDOWN                     -->
   <!-- ===================================================================== -->
-  <div id="kharchaBreakdownModal" onclick="if (event.target === this) KisanKhata.modals.closeKharchaBreakdown()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="kharchaBreakdownModal" onclick="if (event.target === this) KisanKhata.modals.closeKharchaBreakdown()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
     <div class="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-rose-700 text-white flex items-center justify-between gap-3 shrink-0">
         <div class="min-w-0">
@@ -391,17 +373,17 @@
         <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold shrink-0">✕</button>
       </div>
 
-      <div id="modalBreakdownBody" class="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1">
+      <div id="modalBreakdownBody" class="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-5 flex-1">
         <!-- Populated dynamically by KisanKhata.modals.openKharchaBreakdown() -->
       </div>
 
       <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Grand Total (Matches Kul Kharcha)</div>
+          <div id="modalBreakdownTotalLabel" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Grand Total (Matches Kul Kharcha)</div>
           <div id="modalBreakdownGrandTotal" class="text-lg font-extrabold tabular-nums text-amber-300">₹0</div>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown(); KisanKhata.actions.goToLedger('expense');" class="kk-btn kk-btn-sm bg-white/10 hover:bg-white/20 text-white border-white/20">Open Khata Bahi →</button>
+          <button id="modalBreakdownLedgerBtn" type="button" onclick="KisanKhata.modals.closeKharchaBreakdown(); KisanKhata.actions.goToLedger('expense');" class="kk-btn kk-btn-sm bg-white/10 hover:bg-white/20 text-white border-white/20">Open Khata Bahi →</button>
           <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown()" class="kk-btn kk-btn-sm bg-white text-slate-900 border-white font-extrabold">Close</button>
         </div>
       </div>
@@ -411,7 +393,7 @@
   <!-- ===================================================================== -->
   <!-- LIGHTWEIGHT SHARED MODAL 7: iOS SAFARI INSTALL INSTRUCTIONS           -->
   <!-- ===================================================================== -->
-  <div id="pwaIosInstallModal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="pwaIosInstallModal" onclick="if (event.target === this) KisanKhata.pwa.closeIosInstallModal()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-kisan-800 text-white flex items-center justify-between">
         <div>
@@ -431,6 +413,82 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 8: CLEAR DATA CONFIRMATION                   -->
+  <!-- ===================================================================== -->
+  <div id="clearDataModal" onclick="if (event.target === this) KisanKhata.modals.closeClearData()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">⚠️ Clear All Data? (Confirm)</h3>
+          <p class="text-xs text-rose-100">Saara hisaab aur fasal data mit jayega</p>
+        </div>
+        <button type="button" onclick="KisanKhata.modals.closeClearData()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-4">
+        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs font-bold text-rose-950 space-y-1">
+          <p>Kya aap sach mein poora data delete karna chahte hain?</p>
+          <p class="font-medium text-rose-800">Isse aapki sabhi fasalein, aaj ki diary entries, Godam stock, aur Khata Bahi entries hamesha ke liye clear ho jayengi.</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="KisanKhata.modals.closeClearData()" class="kk-btn kk-btn-md kk-btn-ghost flex-1">Cancel (Rukhein)</button>
+          <button type="button" onclick="KisanKhata.modals.confirmClearData()" class="kk-btn kk-btn-md kk-btn-danger flex-1">🗑️ Haan, Clear Karein</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 9: BAAKI AMOUNT (FINAL LOCK)                 -->
+  <!-- ===================================================================== -->
+  <div id="pendingAmountModal" onclick="if (event.target === this) KisanKhata.modals.closePendingAmount()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-amber-500 text-slate-950 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">₹ Amount Daalein</h3>
+          <p class="text-xs font-bold text-amber-950/80">Baaki kharcha final karein</p>
+        </div>
+        <button type="button" onclick="KisanKhata.modals.closePendingAmount()" class="w-8 h-8 rounded-full bg-black/10 hover:bg-black/20 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <form onsubmit="KisanKhata.modals.submitPendingAmount(event)" class="p-4 sm:p-5 space-y-4">
+        <input type="hidden" id="modalPendingTxId" />
+
+        <!-- Read-only locked context -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span id="modalPendingCrop" class="text-[11px] font-extrabold bg-white text-slate-800 border border-slate-200 px-2 py-0.5 rounded-lg"></span>
+            <span id="modalPendingCategory" class="text-[11px] font-bold bg-kisan-50 text-kisan-800 border border-kisan-200 px-2 py-0.5 rounded-lg"></span>
+          </div>
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Work Description (Locked)</span>
+            <p id="modalPendingDesc" class="text-sm font-extrabold text-slate-900 mt-0.5"></p>
+          </div>
+        </div>
+
+        <div>
+          <label for="modalPendingAmountInput" class="kk-label">Amount (₹) *</label>
+          <input
+            type="number"
+            id="modalPendingAmountInput"
+            inputmode="numeric"
+            min="1"
+            step="1"
+            required
+            placeholder="e.g., 800"
+            class="kk-input text-lg font-extrabold bg-white"
+          />
+          <p class="text-[11px] text-slate-500 font-semibold mt-1.5">🔒 Save hone ke baad yeh entry final (lock) ho jayegi.</p>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" onclick="KisanKhata.modals.closePendingAmount()" class="kk-btn kk-btn-md kk-btn-ghost flex-1">Cancel</button>
+          <button type="submit" class="kk-btn kk-btn-md kk-btn-primary flex-1 font-extrabold">Save ₹ (Final)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- APPLICATION SCRIPTS (Classic ordered loading works on both file:// and HTTP) -->
   <script defer src="js/data.js"></script>
   <script defer src="js/local-db.js"></script>
@@ -439,6 +497,9 @@
   <script defer src="js/store.js"></script>
   <script defer src="js/ui-kit.js"></script>
   <script defer src="js/pwa.js"></script>
+  <script defer src="js/tabs/diary.js"></script>
+  <script defer src="js/tabs/hisaab.js"></script>
+  <script defer src="js/tabs/more.js"></script>
   <script defer src="js/tabs/overview.js"></script>
   <script defer src="js/tabs/crops.js"></script>
   <script defer src="js/tabs/godam.js"></script>

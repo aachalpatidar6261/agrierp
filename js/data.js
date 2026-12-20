@@ -9,19 +9,15 @@
   KK.STORAGE_KEY = 'kisan_khata_clean_v2';
 
   KK.TABS = [
-    { id: 'overview', label: 'Overview', sub: 'Hisaab', icon: '📊' },
-    { id: 'crops', label: 'Crops & Land', sub: 'Fasalein', icon: '🌾' },
-    { id: 'godam', label: 'Godam & Store', sub: 'Stock', icon: '🏚️' },
-    { id: 'ledger', label: 'Khata Bahi', sub: 'Ledger', icon: '📒' },
-    { id: 'entry', label: 'Record Entry', sub: 'Add New', icon: '✍️' },
-    { id: 'assistant', label: 'Ask Hisaab', sub: 'Sahayak', icon: '💬' },
-    { id: 'backup', label: 'Backup & Sync', sub: 'E2EE Cloud', icon: '☁️' }
+    { id: 'diary', label: 'Aaj ki Diary', sub: 'Likhna', icon: '📔' },
+    { id: 'hisaab', label: 'Hisaab', sub: 'Khata Bahi', icon: '📊' },
+    { id: 'more', label: 'More', sub: 'Zameen & Godam', icon: '⚙️' }
   ];
 
   KK.SEASONS = [
-    { value: 'Rabi 2026-27', label: '🌱 Rabi 2026-27 (Active)' },
-    { value: 'Kharif 2026', label: '🌾 Kharif 2026 (Prev)' },
-    { value: 'FY 2026-27', label: '📅 Full Year FY 2026-27' }
+    { value: 'Rabi 2026-27', label: '🌱 Rabi 2026' },
+    { value: 'Kharif 2026', label: '🌾 Kharif 2026' },
+    { value: 'FY 2026-27', label: '📅 Poora Saal (2026-27)' }
   ];
 
   KK.EXPENSE_CATEGORIES = [
@@ -45,7 +41,8 @@
     totalLandBigha: 10,
     selectedPeriod: 'Rabi 2026-27',
     selectedCropId: 'ALL',
-    activeTab: 'overview',
+    activeTab: 'diary',
+    moreSubTab: 'crops',       // 'crops' | 'godam' | 'entry' | 'backup'
     entrySubTab: 'kharcha',   // 'kharcha' | 'bikri' | 'oldstock'
     godamSubTab: 'inputs',    // 'inputs' | 'harvest'
     ledgerFilter: 'ALL',      // 'ALL' | 'expense' | 'sale' | 'store_purchase' | 'udhaar'

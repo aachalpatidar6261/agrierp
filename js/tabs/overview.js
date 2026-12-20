@@ -82,7 +82,7 @@
                     const m = store.getCropMetrics(c.id);
                     const status = ui.getCropStatusDisplay(m);
                     return `
-                      <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                      <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
                         <div class="flex items-center gap-2 min-w-0">
                           <span class="text-lg">${c.icon}</span>
                           <div class="min-w-0">
