@@ -56,20 +56,21 @@
   };
 
   const CATEGORY_META = {
-    Seed: { icon: '🌱', label: 'Seed (Beej)' },
-    Seeds: { icon: '🌱', label: 'Seeds (Beej)' },
-    'Urea/Khad': { icon: '🧪', label: 'Urea / Khad' },
-    Fertilizer: { icon: '🧪', label: 'Fertilizer / Khad' },
-    'Diesel/Machinery': { icon: '🚜', label: 'Tractor / Diesel' },
-    'Machinery / Tractor': { icon: '🚜', label: 'Machinery / Tractor' },
+    Seed: { icon: '🌱', label: 'Beej' },
+    Seeds: { icon: '🌱', label: 'Beej' },
+    'Urea/Khad': { icon: '🧪', label: 'Khad' },
+    Fertilizer: { icon: '🧪', label: 'Khad' },
+    'Diesel/Machinery': { icon: '🚜', label: 'Tractor' },
+    'Machinery / Tractor': { icon: '🚜', label: 'Tractor' },
     Diesel: { icon: '⛽', label: 'Diesel' },
     Mazdoor: { icon: '👷', label: 'Mazdoor' },
-    'Labor (Mazdoor)': { icon: '👷', label: 'Labor (Mazdoor)' },
-    Bijli: { icon: '⚡', label: 'Bijli / Pani' },
-    Electricity: { icon: '⚡', label: 'Electricity (Bijli)' },
+    'Labor (Mazdoor)': { icon: '👷', label: 'Mazdoor' },
+    Bijli: { icon: '⚡', label: 'Bijli' },
+    Electricity: { icon: '⚡', label: 'Bijli' },
     Dawai: { icon: '🧴', label: 'Dawai / Spray' },
-    'Old Lagat': { icon: '🏚️', label: 'Old Stock Lagat' },
-    'Other (Anya)': { icon: '📝', label: 'Other (Anya)' }
+    'Dawai / Spray': { icon: '🧴', label: 'Dawai / Spray' },
+    'Old Lagat': { icon: '🏚️', label: 'Purana Kharcha' },
+    'Other (Anya)': { icon: '📝', label: 'Anya' }
   };
 
   function escapeRegExp(str) {
@@ -104,6 +105,17 @@
     return CROP_ICON_MAP[cleanName] || CROP_ICON_MAP[cleanHindi] || fallback;
   }
 
+  function getCropStatus(crop) {
+    if (!crop) return 'active';
+    if (crop.status === 'harvested' || crop.status === 'destroyed' || crop.status === 'active') {
+      return crop.status;
+    }
+    if ((Number(crop.bigha) || 0) === 0 && (Number(crop.harvestedQuintals) || 0) > 0) {
+      return 'harvested';
+    }
+    return 'active';
+  }
+
   function cloneDefault() {
     return JSON.parse(JSON.stringify(KK.DEFAULT_STATE));
   }
@@ -119,6 +131,11 @@
 
   function normalizeStateTransactions(st) {
     if (!st) return st;
+    if (Array.isArray(st.crops)) {
+      st.crops.forEach((crop) => {
+        if (crop) crop.status = getCropStatus(crop);
+      });
+    }
     if (Array.isArray(st.transactions)) {
       st.transactions.forEach((tx) => {
         if (tx && tx.title) tx.title = normalizeTransactionTitle(tx.title);
@@ -196,7 +213,10 @@
       this.state = normalizeStateTransactions(
         Object.assign(base, {
           farmerName: decrypted.farmerName || base.farmerName,
-          totalLandBigha: decrypted.totalLandBigha || base.totalLandBigha,
+          totalLandBigha:
+            decrypted.totalLandBigha !== undefined && decrypted.totalLandBigha !== null
+              ? decrypted.totalLandBigha
+              : base.totalLandBigha,
           store: decrypted.store || base.store,
           crops: Array.isArray(decrypted.crops) ? decrypted.crops : [],
           transactions: Array.isArray(decrypted.transactions) ? decrypted.transactions : []
@@ -226,9 +246,31 @@
     },
 
     updateFarmProfile({ farmerName, totalLandBigha }) {
+      if (typeof totalLandBigha === 'number' && Number.isFinite(totalLandBigha)) {
+        const roundedLand = +totalLandBigha.toFixed(2);
+        if (roundedLand < 0) {
+          return { ok: false, error: 'Total Bigha 0 se kam nahi ho sakta.' };
+        }
+        const { lockedBigha } = this.getLandStats(this.state);
+        if (roundedLand < lockedBigha) {
+          return {
+            ok: false,
+            error: `Abhi ${lockedBigha} Bigha mein chalu fasal khadi hai. Total Zameen ${lockedBigha} Bigha se kam nahi kar sakte.`
+          };
+        }
+        this.state.totalLandBigha = roundedLand;
+      }
       if (farmerName) this.state.farmerName = farmerName;
-      if (totalLandBigha > 0) this.state.totalLandBigha = totalLandBigha;
       this.save();
+      return {
+        ok: true,
+        farmerName: this.state.farmerName,
+        totalLandBigha: this.state.totalLandBigha
+      };
+    },
+
+    getCropStatus(crop) {
+      return getCropStatus(crop);
     },
 
     getActiveSeasonForWrite() {
@@ -242,6 +284,10 @@
       return this.state.crops.filter((c) => c.season === period);
     },
 
+    getActiveCropsForPeriod(period = this.state.selectedPeriod) {
+      return this.getCropsForPeriod(period).filter((c) => getCropStatus(c) === 'active');
+    },
+
     getFilteredCrops() {
       const periodCrops = this.getCropsForPeriod(this.state.selectedPeriod);
       if (this.state.selectedCropId === 'ALL') return periodCrops;
@@ -250,6 +296,11 @@
 
     getCropById(cropId) {
       return this.state.crops.find((c) => c.id === cropId) || null;
+    },
+
+    getCategoryDisplayLabel(category) {
+      const meta = CATEGORY_META[category];
+      return (meta && meta.label) || category || 'Anya';
     },
 
     isFromStoreExpense(t) {
@@ -619,17 +670,42 @@
       return [...txs].reverse();
     },
 
-    getLandStats(period = this.state.selectedPeriod) {
-      const periodCrops = this.getCropsForPeriod(period);
-      const totalLand = this.state.totalLandBigha;
-      const allocated = periodCrops.reduce((sum, c) => sum + c.bigha, 0);
-      const unallocated =
-        period === 'FY 2026-27' ? 0 : Math.max(0, +(totalLand - allocated).toFixed(2));
+    getLandStats(stateOrPeriod = this.state.selectedPeriod, excludeCropId = null) {
+      const st =
+        typeof stateOrPeriod === 'object' && stateOrPeriod !== null ? stateOrPeriod : this.state;
+      const period =
+        typeof stateOrPeriod === 'string'
+          ? stateOrPeriod
+          : st.selectedPeriod || 'Rabi 2026-27';
+      const allCrops = Array.isArray(st.crops) ? st.crops : [];
+      const activeCrops = allCrops.filter(
+        (c) => getCropStatus(c) === 'active' && (!excludeCropId || c.id !== excludeCropId)
+      );
+      const periodActiveCrops =
+        period === 'FY 2026-27' ? activeCrops : activeCrops.filter((c) => c.season === period);
+
+      const totalBigha = Math.max(0, +(Number(st.totalLandBigha) || 0).toFixed(2));
+      const lockedBigha = +activeCrops
+        .reduce((sum, c) => sum + (Number(c.bigha) || 0), 0)
+        .toFixed(2);
+      const periodAllocated = +periodActiveCrops
+        .reduce((sum, c) => sum + (Number(c.bigha) || 0), 0)
+        .toFixed(2);
+      const otherSeasonLockedBigha = Math.max(0, +(lockedBigha - periodAllocated).toFixed(2));
+      const availableBigha = Math.max(0, +(totalBigha - lockedBigha).toFixed(2));
+
       return {
-        periodCrops,
-        totalLand,
-        allocated: +allocated.toFixed(2),
-        unallocated
+        period,
+        activeCrops,
+        periodCrops: periodActiveCrops,
+        totalBigha,
+        totalLand: totalBigha,
+        lockedBigha,
+        allocated: lockedBigha,
+        periodAllocated,
+        otherSeasonLockedBigha,
+        availableBigha,
+        unallocated: availableBigha
       };
     },
 
@@ -646,14 +722,14 @@
     },
 
     getAvailableBigha(season, excludeCropId = null) {
-      const usedByOthers = this.getCropsForPeriod(season)
-        .filter((c) => !excludeCropId || c.id !== excludeCropId)
-        .reduce((sum, c) => sum + (Number(c.bigha) || 0), 0);
-      const totalLand = Number(this.state.totalLandBigha) || 0;
+      const stats = this.getLandStats(season, excludeCropId);
       return {
-        totalLand,
-        usedByOthers: +usedByOthers.toFixed(2),
-        available: Math.max(0, +(totalLand - usedByOthers).toFixed(2))
+        totalLand: stats.totalBigha,
+        totalBigha: stats.totalBigha,
+        usedByOthers: stats.lockedBigha,
+        lockedBigha: stats.lockedBigha,
+        available: stats.availableBigha,
+        availableBigha: stats.availableBigha
       };
     },
 
@@ -669,15 +745,24 @@
       if (!cleanSeason) {
         return { ok: false, error: 'Please select a valid season.' };
       }
-      if (!(parsedBigha > 0)) {
-        return { ok: false, error: 'Please enter land area in Bigha greater than 0.' };
+      if (!Number.isFinite(parsedBigha) || parsedBigha < 0.5) {
+        return { ok: false, error: 'Fasal ke liye kam se kam 0.5 Bigha zameen chunein.' };
       }
 
-      const land = this.getAvailableBigha(cleanSeason, excludeCropId);
-      if (parsedBigha > land.available) {
+      const land = this.getLandStats(cleanSeason, excludeCropId);
+      if (land.totalBigha <= 0) {
         return {
           ok: false,
-          error: `Only ${land.available} Bigha Khali Zameen available in ${cleanSeason}!`
+          error: 'Pehle Total Farm Bigha set karein (abhi Total: 0 Bigha hai).'
+        };
+      }
+      if (parsedBigha > land.availableBigha) {
+        return {
+          ok: false,
+          error:
+            land.availableBigha < 0.5
+              ? 'Khali zameen nahi bachi hai. Pehle Total Bigha badhayein.'
+              : `Sirf ${land.availableBigha} Bigha khali zameen bachi hai (Total: ${land.totalBigha} Bigha).`
         };
       }
 
@@ -702,6 +787,7 @@
         icon: resolveCropIcon(check.cleanName, check.cleanHindi, '🌿'),
         season: check.cleanSeason,
         bigha: check.parsedBigha,
+        status: 'active',
         harvestedQuintals: 0,
         soldQuintals: 0,
         color: palette[this.state.crops.length % palette.length]
@@ -749,7 +835,59 @@
       return { ok: true, crop, qty };
     },
 
-    recordStorePurchase({ itemKey, itemName, unit, kind, qty, rate, season, date }) {
+    markCropHarvested(cropId, qty = 0) {
+      const crop = this.getCropById(cropId);
+      if (!crop) return { ok: false, error: 'Fasal nahi mili.' };
+      const parsedQty = parseFloat(qty) || 0;
+      if (parsedQty < 0) return { ok: false, error: 'Sahi Quintal darj karein.' };
+      if (parsedQty > 0) {
+        crop.harvestedQuintals = +(crop.harvestedQuintals + parsedQty).toFixed(2);
+      }
+      crop.status = 'harvested';
+      crop.harvestedAt =
+        KK.ui && typeof KK.ui.getTodayFormatted === 'function' ? KK.ui.getTodayFormatted() : '';
+      this.save();
+      return { ok: true, crop, qty: parsedQty };
+    },
+
+    markCropDestroyed(cropId, reason = '') {
+      const crop = this.getCropById(cropId);
+      if (!crop) return { ok: false, error: 'Fasal nahi mili.' };
+      const m = this.getCropMetrics(crop.id);
+      const totalLoss = m ? Math.max(0, Math.round(Number(m.totalExpense) || 0)) : 0;
+      crop.status = 'destroyed';
+      crop.destroyReason = String(reason || '').trim();
+      crop.destroyedAt = new Date().toISOString();
+      crop.totalExpenseLoss = totalLoss;
+      this.save();
+      return { ok: true, crop };
+    },
+
+    deleteCrop(cropId) {
+      const crop = this.getCropById(cropId);
+      if (!crop) return { ok: false, error: 'Fasal nahi mili.' };
+      if (getCropStatus(crop) === 'active') {
+        return {
+          ok: false,
+          error: "Fasal ko hatane se pehle 'Upaj Ho Gayi' ya 'Destroy' mark karein."
+        };
+      }
+      const fallbackLabel = crop.hindiName || crop.name || 'Purani Fasal';
+      this.state.transactions.forEach((tx) => {
+        if (tx.cropId === crop.id) {
+          tx.cropLabel = tx.cropLabel || fallbackLabel;
+          tx.cropId = null;
+        }
+      });
+      this.state.crops = this.state.crops.filter((c) => c.id !== crop.id);
+      if (this.state.selectedCropId === crop.id) {
+        this.state.selectedCropId = 'ALL';
+      }
+      this.save();
+      return { ok: true, crop };
+    },
+
+    recordStorePurchase({ itemKey, itemName, unit, kind, qty, rate, season, date, createdAt }) {
       if (qty <= 0 || rate <= 0) {
         return { ok: false, error: 'Enter valid quantity and rate.' };
       }
@@ -816,6 +954,7 @@
         amount: Math.round(qty * rate),
         isLocked: Math.round(qty * rate) > 0,
         date,
+        createdAt: createdAt || new Date().toISOString(),
         paymentStatus: 'Paid'
       });
       this.save();
@@ -831,6 +970,7 @@
       splitAcrossBigha,
       season,
       date,
+      createdAt,
       storeDeduction,
       allowZero = false
     }) {
@@ -850,11 +990,13 @@
         item.qty = +(item.qty - qty).toFixed(2);
       }
 
+      const txCreatedAt = createdAt || new Date().toISOString();
+
       if (splitAcrossBigha) {
-        const crops = this.getCropsForPeriod(season);
+        const crops = this.getActiveCropsForPeriod(season);
         const totalBigha = crops.reduce((acc, c) => acc + c.bigha, 0);
         if (totalBigha <= 0) {
-          return { ok: false, error: 'No active crops with Bigha allocated to split!' };
+          return { ok: false, error: 'Abhi koi chalu fasal nahi hai jismein kharcha baanta jaye.' };
         }
         crops.forEach((c, idx) => {
           const ratio = c.bigha / totalBigha;
@@ -873,6 +1015,7 @@
               amount: shareAmt,
               isLocked: shareAmt > 0,
               date,
+              createdAt: txCreatedAt,
               paymentStatus
             });
           }
@@ -881,7 +1024,14 @@
         return { ok: true, splitCount: crops.length, amount };
       }
 
-      const crop = this.getCropById(cropId);
+      const resolvedCropId = cropId && cropId !== '__GENERAL__' ? cropId : null;
+      const crop = resolvedCropId ? this.getCropById(resolvedCropId) : null;
+      if (crop && getCropStatus(crop) !== 'active') {
+        return {
+          ok: false,
+          error: 'Yeh fasal khatam ho chuki hai. Chalu fasal ya General / Aam Kharcha chunein.'
+        };
+      }
       const roundedAmt = Math.round(amount);
       this.state.transactions.push({
         id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
@@ -890,19 +1040,21 @@
         storeItemKey: storeDeduction ? storeDeduction.itemKey : undefined,
         storeQty: storeDeduction ? storeDeduction.qty : undefined,
         season: crop ? crop.season : season,
-        cropId,
+        cropId: crop ? crop.id : null,
+        cropLabel: crop ? crop.hindiName || crop.name : 'General / Aam Kharcha',
         category,
         title,
         amount: roundedAmt,
         isLocked: roundedAmt > 0,
         date,
+        createdAt: txCreatedAt,
         paymentStatus
       });
       this.save();
       return { ok: true, crop, amount };
     },
 
-    recordBikri({ cropId, qty, rate, deductions, received, buyer, date }) {
+    recordBikri({ cropId, qty, rate, deductions, received, buyer, date, createdAt }) {
       const m = this.getCropMetrics(cropId);
       if (!m || qty <= 0 || rate <= 0) {
         return { ok: false, error: 'Please enter valid Quintals and Mandi Rate' };
@@ -933,13 +1085,14 @@
         receivedAmount: received,
         pendingUdhaar: udhaar,
         buyer: buyer || 'Local Mandi Vyapari',
-        date
+        date,
+        createdAt: createdAt || new Date().toISOString()
       });
       this.save();
       return { ok: true, net, received, udhaar };
     },
 
-    recordOldStock({ choice, newCropEn, newCropHi, newCropSeason, qty, pastCost, date }) {
+    recordOldStock({ choice, newCropEn, newCropHi, newCropSeason, qty, pastCost, date, createdAt }) {
       if (qty <= 0) {
         return { ok: false, error: 'Please enter Opening Stock in Quintals' };
       }
@@ -955,6 +1108,7 @@
           icon: '🌾',
           season: newCropSeason,
           bigha: 0,
+          status: 'harvested',
           harvestedQuintals: qty,
           soldQuintals: 0,
           color: '#0d9488'
@@ -977,6 +1131,7 @@
           title: 'Opening Past Lagat (Mid-Season Onboarding)',
           amount: Math.round(pastCost),
           date,
+          createdAt: createdAt || new Date().toISOString(),
           paymentStatus: 'Paid'
         });
       }
@@ -984,14 +1139,62 @@
       return { ok: true, crop: targetCrop, qty };
     },
 
-    settleUdhaarTx(txId) {
+    settleUdhaarTx(txId, mode = 'Cash') {
       const tx = this.state.transactions.find((t) => t.id === txId);
       if (!tx) return null;
-      const amt = tx.pendingUdhaar;
-      tx.receivedAmount += amt;
-      tx.pendingUdhaar = 0;
-      this.save();
+      const amt = Math.max(0, Number(tx.pendingUdhaar) || 0);
+      if (amt <= 0) return { amt: 0, buyer: tx.buyer };
+      const res = this.recordSaleVasooli({ txId, amount: amt, mode });
+      if (!res.ok) return null;
       return { amt, buyer: tx.buyer };
+    },
+
+    recordSaleVasooli({ txId, amount, mode = '', date, createdAt }) {
+      const tx = this.state.transactions.find((t) => t.id === txId && t.type === 'sale');
+      if (!tx) return { ok: false, error: 'Sale entry not found.' };
+      const remaining = Math.max(0, Number(tx.pendingUdhaar) || 0);
+      if (remaining <= 0) {
+        return { ok: false, error: 'Yeh bikri pehle hi poori mil chuki hai.' };
+      }
+      const parsed = Math.round(Number(amount) || 0);
+      if (parsed <= 0) {
+        return { ok: false, error: 'Kam se kam ₹1 daalein.' };
+      }
+      if (parsed > remaining) {
+        return {
+          ok: false,
+          error: `Remaining Baaki sirf ₹${remaining.toLocaleString('en-IN')} hai.`
+        };
+      }
+      const nowIso = createdAt || new Date().toISOString();
+      const todayStr =
+        date ||
+        (KK.ui && typeof KK.ui.getTodayFormatted === 'function'
+          ? KK.ui.getTodayFormatted()
+          : '');
+      tx.receivedAmount = Math.round((Number(tx.receivedAmount) || 0) + parsed);
+      tx.pendingUdhaar = Math.max(0, Math.round(remaining - parsed));
+      if (!Array.isArray(tx.vasooliHistory)) {
+        tx.vasooliHistory = [];
+      }
+      const entry = {
+        amount: parsed,
+        date: todayStr,
+        createdAt: nowIso
+      };
+      if (mode) entry.mode = mode;
+      tx.vasooliHistory.push(entry);
+      if (tx.pendingUdhaar === 0) {
+        tx.vasooliStatus = 'Paid / Poora Mila';
+      }
+      this.save();
+      return {
+        ok: true,
+        tx,
+        paid: parsed,
+        remaining: tx.pendingUdhaar,
+        isFullySettled: tx.pendingUdhaar === 0
+      };
     },
 
     markExpensePaid(txId) {
@@ -1261,7 +1464,9 @@
         .map((s) => s.replace(/^(?:aur|and)\s+/i, '').trim())
         .filter(Boolean);
 
-      const savedCrops = Array.isArray(this.state.crops) ? this.state.crops : [];
+      const savedCrops = Array.isArray(this.state.crops)
+        ? this.state.crops.filter((c) => getCropStatus(c) === 'active')
+        : [];
       const cropCandidates = [];
       savedCrops.forEach((crop) => {
         getCropMatchTerms(crop).forEach((term) => cropCandidates.push({ crop, term }));
@@ -1282,7 +1487,8 @@
           return 'Machinery / Tractor';
         }
         if (/\b(?:diesel|tel|fuel)\b/i.test(lower)) return 'Diesel';
-        if (/\b(?:khad|urea|dap|fertilizer|dawai|spray)\b/i.test(lower)) return 'Fertilizer';
+        if (/\b(?:dawai|dava|spray|pesticide|keeda)\b/i.test(lower)) return 'Dawai / Spray';
+        if (/\b(?:khad|urea|dap|fertilizer)\b/i.test(lower)) return 'Fertilizer';
         if (/\b(?:beej|seed|seeds)\b/i.test(lower)) return 'Seeds';
         if (/\b(?:bijli|light|electricity|motor)\b/i.test(lower)) return 'Electricity';
         return 'Other (Anya)';
@@ -1329,7 +1535,7 @@
         return {
           title: segment,
           cropId: matchedCrop ? matchedCrop.id : null,
-          cropLabel: matchedCrop ? (matchedCrop.hindiName || matchedCrop.name) : 'General / Common',
+          cropLabel: matchedCrop ? (matchedCrop.hindiName || matchedCrop.name) : 'General / Aam Kharcha',
           season: matchedCrop ? matchedCrop.season : fallbackSeason,
           category,
           qtyText,
@@ -1340,49 +1546,161 @@
       });
     },
 
-    saveDiaryNote(text) {
-      const parsedEntries = this.parseDiaryEntry(text);
-      if (parsedEntries.length === 0) {
-        return { ok: false, error: 'Pehle aaj ka kaam ya kharcha likhein.' };
+    formatGuidedDiaryEntry({ cropLabel, categoryId, detail }) {
+      const META = {
+        'Labor (Mazdoor)': { shortLabel: 'Mazdoor', defaultUnit: 'mazdoor', unitAfterCount: true, unitIncludesLabel: true },
+        'Machinery / Tractor': { shortLabel: 'Tractor', defaultUnit: 'ghante', unitAfterCount: true },
+        Diesel: { shortLabel: 'Diesel', defaultUnit: 'liter', unitAfterCount: true },
+        Seeds: { shortLabel: 'Beej', defaultUnit: '' },
+        Fertilizer: { shortLabel: 'Khad', defaultUnit: '' },
+        'Dawai / Spray': { shortLabel: 'Dawai', defaultUnit: '', isNoteOnly: true },
+        Electricity: { shortLabel: 'Bijli', defaultUnit: '', isNoteOnly: true }
+      };
+      const cfg = META[categoryId] || {
+        shortLabel: this.getCategoryDisplayLabel(categoryId),
+        defaultUnit: ''
+      };
+      let cleanDetail = String(detail || '').trim();
+      let explicitAmount = null;
+      const prefixAmt = cleanDetail.match(/(?:₹|rs\.?)\s*([\d,]+(?:\.\d+)?)/i);
+      const suffixAmt = !prefixAmt
+        ? cleanDetail.match(/([\d,]+(?:\.\d+)?)\s*(?:rs\.?|rupay|rupaye|rupees|rupaiye|\/-)/i)
+        : null;
+      const amtMatch = prefixAmt || suffixAmt;
+      if (amtMatch) {
+        const parsedAmt = parseFloat(amtMatch[1].replace(/,/g, ''));
+        if (!Number.isNaN(parsedAmt) && parsedAmt > 0) {
+          explicitAmount = Math.round(parsedAmt);
+        }
+        cleanDetail = cleanDetail.replace(amtMatch[0], ' ').replace(/\s+/g, ' ').trim();
       }
+
+      let qtyText = '';
+      let workSummary = cfg.shortLabel;
+
+      if (cleanDetail) {
+        const isPureNumber = /^\d+(?:\.\d+)?$/.test(cleanDetail);
+        if (cfg.isNoteOnly) {
+          workSummary = `${cfg.shortLabel} (${cleanDetail})`;
+        } else if (isPureNumber && cfg.defaultUnit) {
+          if (cfg.unitIncludesLabel) {
+            qtyText = `${cleanDetail} ${cfg.shortLabel}`;
+            workSummary = qtyText;
+          } else {
+            qtyText = `${cleanDetail} ${cfg.defaultUnit}`;
+            workSummary = `${qtyText} ${cfg.shortLabel}`;
+          }
+        } else {
+          qtyText = cleanDetail;
+          workSummary = cleanDetail.toLowerCase().includes(cfg.shortLabel.toLowerCase())
+            ? cleanDetail
+            : `${cleanDetail} ${cfg.shortLabel}`;
+        }
+      }
+
+      const prefixCrop = cropLabel ? `${cropLabel} • ` : '';
+      return {
+        title: `${prefixCrop}${workSummary}`,
+        qtyText,
+        amount: explicitAmount
+      };
+    },
+
+    saveDiaryNote(text, opts = {}) {
+      const raw = String(text || '').trim();
+      const activeCrops = (this.state.crops || []).filter(
+        (c) => getCropStatus(c) === 'active' && (Number(c.bigha) || 0) >= 0.5
+      );
+      if (activeCrops.length === 0) {
+        return {
+          ok: false,
+          code: 'no_crop',
+          error: 'Naye Fasal Jodein'
+        };
+      }
+
+      const selectedCropId = opts && opts.selectedCropId ? opts.selectedCropId : null;
+      const chipCrop = selectedCropId ? this.getCropById(selectedCropId) : null;
+      const activeChipCrop = chipCrop && getCropStatus(chipCrop) === 'active' ? chipCrop : null;
+      const selectedCategory =
+        (opts && opts.selectedCategory) ||
+        (Array.isArray(opts && opts.selectedCategories) && opts.selectedCategories[0]) ||
+        null;
+
+      if (!activeChipCrop) {
+        return {
+          ok: false,
+          code: 'select_crop',
+          error: 'Fasal chunein'
+        };
+      }
+      if (!selectedCategory) {
+        return {
+          ok: false,
+          code: 'no_kaam',
+          error: 'Kaam chunein'
+        };
+      }
+
+      const cropLabel = activeChipCrop.hindiName || activeChipCrop.name;
+      const season = activeChipCrop.season || this.getActiveSeasonForWrite();
+      const formatted = this.formatGuidedDiaryEntry({
+        cropLabel,
+        categoryId: selectedCategory,
+        detail: opts && opts.detail !== undefined ? opts.detail : raw
+      });
+
+      const rawOptAmt =
+        opts && opts.amount !== undefined && opts.amount !== null
+          ? String(opts.amount).trim()
+          : '';
+      let explicitInputAmt = null;
+      if (rawOptAmt !== '') {
+        const parsedOpt = parseFloat(rawOptAmt);
+        if (Number.isNaN(parsedOpt) || parsedOpt < 0) {
+          return {
+            ok: false,
+            error: 'Sahi ₹ amount daalein.'
+          };
+        }
+        if (parsedOpt > 0) {
+          explicitInputAmt = Math.round(parsedOpt);
+        }
+      }
+
+      const finalAmount =
+        explicitInputAmt !== null && explicitInputAmt > 0
+          ? explicitInputAmt
+          : formatted.amount;
 
       const todayStr =
         KK.ui && typeof KK.ui.getTodayFormatted === 'function'
           ? KK.ui.getTodayFormatted()
           : '19 Dec 2026';
-      const diaryGroupId = 'diary_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-      const rawNote = String(text || '').trim();
-      const createdTxs = [];
-
-      parsedEntries.forEach((entry, idx) => {
-        const hasValidAmt = entry.amount !== null && entry.amount > 0;
-        const tx = {
-          id: 'tx_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
-          type: 'expense',
-          season: entry.season,
-          cropId: entry.cropId,
-          cropLabel: entry.cropLabel,
-          category: entry.category,
-          title: entry.title,
-          qtyText: entry.qtyText || '',
-          amount: hasValidAmt ? entry.amount : null,
-          status: hasValidAmt ? 'completed' : 'pending_amount',
-          isLocked: hasValidAmt,
-          date: todayStr,
-          paymentStatus: 'Paid',
-          diaryGroupId,
-          diaryRawNote: rawNote,
-          createdAt: new Date().toISOString()
-        };
-        this.state.transactions.push(tx);
-        createdTxs.push(tx);
-      });
-
+      const hasValidAmt = finalAmount !== null && finalAmount > 0;
+      const tx = {
+        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        type: 'expense',
+        season,
+        cropId: activeChipCrop.id,
+        cropLabel,
+        category: selectedCategory,
+        title: formatted.title,
+        qtyText: formatted.qtyText || '',
+        amount: hasValidAmt ? finalAmount : null,
+        status: hasValidAmt ? 'completed' : 'pending_amount',
+        isLocked: hasValidAmt,
+        date: todayStr,
+        paymentStatus: 'Paid',
+        createdAt: new Date().toISOString()
+      };
+      this.state.transactions.push(tx);
       this.save();
+
       return {
         ok: true,
-        entries: createdTxs,
-        pendingCount: createdTxs.filter((t) => !t.isLocked && t.amount === null).length
+        entries: [tx],
+        pendingCount: tx.isLocked ? 0 : 1
       };
     },
 
@@ -1404,12 +1722,16 @@
     },
 
     getTodayDiaryEntries() {
-      const todayStr =
-        KK.ui && typeof KK.ui.getTodayFormatted === 'function'
-          ? KK.ui.getTodayFormatted()
-          : '19 Dec 2026';
+      const hasUi = KK.ui && typeof KK.ui.getTodayFormatted === 'function';
+      const todayStr = hasUi ? KK.ui.getTodayFormatted() : '19 Dec 2026';
       return [...this.state.transactions]
-        .filter((t) => t.date === todayStr)
+        .filter((t) => {
+          const istDate =
+            t.createdAt && hasUi && typeof KK.ui.formatISTDate === 'function'
+              ? KK.ui.formatISTDate(t.createdAt)
+              : '';
+          return t.date === todayStr || istDate === todayStr;
+        })
         .reverse();
     }
   };

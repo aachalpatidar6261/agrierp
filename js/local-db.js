@@ -160,7 +160,7 @@
 
         return {
           farmerName: profile ? profile.farmerName : 'My Farm',
-          totalLandBigha: profile ? profile.totalLandBigha : 10,
+          totalLandBigha: profile && profile.totalLandBigha !== undefined ? profile.totalLandBigha : 0,
           selectedPeriod: profile ? profile.selectedPeriod : 'Rabi 2026-27',
           selectedCropId: profile ? profile.selectedCropId : 'ALL',
           crops,

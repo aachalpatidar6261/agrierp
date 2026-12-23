@@ -15,9 +15,10 @@
   ];
 
   KK.SEASONS = [
-    { value: 'Rabi 2026-27', label: '🌱 Rabi 2026' },
-    { value: 'Kharif 2026', label: '🌾 Kharif 2026' },
-    { value: 'FY 2026-27', label: '📅 Poora Saal (2026-27)' }
+    { value: 'Rabi 2026-27', label: 'Rabi 2026' },
+    { value: 'Kharif 2026', label: 'Kharif 2026' },
+    { value: 'Zaid 2026', label: 'Zaid 2026' },
+    { value: 'FY 2026-27', label: 'Poora Saal (2026-27)' }
   ];
 
   KK.EXPENSE_CATEGORIES = [
@@ -38,7 +39,7 @@
 
   KK.DEFAULT_STATE = {
     farmerName: 'My Farm',
-    totalLandBigha: 10,
+    totalLandBigha: 0,
     selectedPeriod: 'Rabi 2026-27',
     selectedCropId: 'ALL',
     activeTab: 'diary',

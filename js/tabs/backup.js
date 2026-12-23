@@ -12,79 +12,70 @@
   let lastSqlPreview = '';
 
   function renderBackupTab() {
-    const { store, ui, sync, localDb, crypto } = KK;
+    const { store, sync, ui } = KK;
     const cfg = sync.config;
-    const subTab = store.state.backupSubTab || 'pump';
+    const isOnlineConfigured = Boolean(cfg.cloudBackupEnabled && cfg.supabaseUrl && cfg.supabaseAnonKey);
     const totalLocalRecords =
       1 +
       Object.keys(store.state.store || {}).length +
       (store.state.crops || []).length +
       (store.state.transactions || []).length;
 
-    const headerHtml = ui.renderTabHeader({
-      icon: '☁️',
-      title: 'Backup & Sync (Local DB & Cloud Vault)',
-      subtitle: 'On-device IndexedDB first • Zero-knowledge AES-256-GCM Supabase backup',
-      actionsHtml: `
-        <button onclick="KisanKhata.tabs.backup.handlePumpSupabase()" ${isBusy ? 'disabled' : ''} class="kk-btn kk-btn-sm kk-btn-primary">
-          🔐 Pump to Supabase
-        </button>
-        <button onclick="KisanKhata.tabs.backup.handleDownloadEncryptedSql()" ${isBusy ? 'disabled' : ''} class="kk-btn kk-btn-sm kk-btn-dark">
-          💾 Export .SQL
-        </button>
-      `
-    });
+    const lastBackupNote = cfg.lastSyncAt
+      ? `Aakhiri online sync: ${new Date(cfg.lastSyncAt).toLocaleString('en-IN')}`
+      : `Aapke phone mein ${totalLocalRecords} hisaab aur stock surakshit hain.`;
 
-    const syncSub = cfg.lastSyncAt
-      ? `Last: ${new Date(cfg.lastSyncAt).toLocaleString('en-IN')}`
-      : cfg.cloudBackupEnabled
-      ? 'Ready to pump'
-      : 'Cloud backup off';
+    const simpleBackupCardHtml = `
+      <section class="kk-card p-4 sm:p-5 space-y-4">
+        <div class="space-y-1">
+          <h2 class="text-base font-extrabold text-slate-900">Apna Khata Surakshit Rakhein</h2>
+          <p class="text-sm text-slate-700 leading-relaxed">${lastBackupNote}</p>
+        </div>
 
-    const kpisHtml = `
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        ${ui.renderKpiCard({
-          label: 'On-Device Local DB',
-          sublabel: `Device: ${localDb.deviceId}`,
-          value: `IndexedDB (${totalLocalRecords})`,
-          tone: 'green',
-          badge: localDb.available ? 'Active' : 'Fallback'
-        })}
-        ${ui.renderKpiCard({
-          label: 'Zero-Knowledge E2EE',
-          sublabel: 'PBKDF2-SHA256 (210k)',
-          value: crypto.isSupported() ? 'AES-256-GCM' : 'Needs HTTPS/Localhost',
-          tone: crypto.isSupported() ? 'neutral' : 'amber'
-        })}
-        ${ui.renderKpiCard({
-          label: 'Cloud Backup Status',
-          sublabel: syncSub,
-          value: cfg.lastSyncStatus || 'Local Only',
-          tone: cfg.cloudBackupEnabled ? 'amber' : 'neutral',
-          badge: cfg.cloudBackupEnabled ? 'Opted-In' : 'Private'
-        })}
-      </div>
+        <div class="grid grid-cols-1 ${isOnlineConfigured ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3">
+          <button type="button" onclick="KisanKhata.tabs.backup.handleDownloadPlaintextSql()" ${isBusy ? 'disabled' : ''} class="kk-btn kk-btn-md kk-btn-primary w-full">
+            ${ui.svgIcon('download', 18)}
+            <span>Backup Save Karein</span>
+          </button>
+          ${
+            isOnlineConfigured
+              ? `<button type="button" onclick="KisanKhata.tabs.backup.handlePumpSupabase()" ${isBusy ? 'disabled' : ''} class="kk-btn kk-btn-md kk-btn-dark w-full">
+                  ${ui.svgIcon('cloud', 18)}
+                  <span>Online Sync Karein</span>
+                </button>`
+              : ''
+          }
+          <button type="button" onclick="KisanKhata.tabs.backup.handleRestoreSupabase()" ${isBusy ? 'disabled' : ''} class="kk-btn kk-btn-md kk-btn-ghost w-full">
+            ${ui.svgIcon('rotateCcw', 18)}
+            <span>Backup Wapas Laayein</span>
+          </button>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+          <span class="kk-text-13 text-slate-700">Naya hisaab shuru karne ke liye poora data saaf karein:</span>
+          <button type="button" onclick="KisanKhata.modals.openClearData()" class="kk-btn kk-btn-sm kk-btn-ghost text-rose-700">
+            Clear Data
+          </button>
+        </div>
+      </section>
     `;
 
-    const subTabNavHtml = `
-      <div class="kk-segmented grid-cols-2">
-        <button onclick="KisanKhata.actions.setBackupSubTab('pump')" class="kk-seg-btn ${subTab === 'pump' ? 'is-active' : ''}">
-          🚀 Cloud Pump & Zero-Knowledge Backup
-        </button>
-        <button onclick="KisanKhata.actions.setBackupSubTab('localdb')" class="kk-seg-btn ${subTab === 'localdb' ? 'is-active' : ''}">
-          🗄️ Local DB Inspector & SQL Pump
-        </button>
-      </div>
+    const advancedAccordionHtml = `
+      <details id="kkBackupAdvancedDetails" class="kk-card p-4">
+        <summary class="cursor-pointer font-extrabold text-sm text-slate-800 select-none py-1.5 min-h-[44px] flex items-center">
+          Advanced / Technical Settings (Sirf Developer Ke Liye)
+        </summary>
+        <div class="mt-4 space-y-4 pt-3 border-t border-slate-200">
+          ${renderPumpSubTab(cfg)}
+          ${renderLocalDbSubTab()}
+        </div>
+      </details>
     `;
-
-    const bodyHtml = subTab === 'pump' ? renderPumpSubTab(cfg) : renderLocalDbSubTab();
 
     return `
       <div class="space-y-4 animate-kk-panel">
-        ${headerHtml}
-        ${kpisHtml}
-        ${subTabNavHtml}
-        ${bodyHtml}
+        ${simpleBackupCardHtml}
+        ${advancedAccordionHtml}
       </div>
     `;
   }
@@ -410,7 +401,6 @@
   }
 
   async function afterRenderBackupTab() {
-    if (KK.store.state.backupSubTab !== 'localdb') return;
     const grid = document.getElementById('localDbTableStatsGrid');
     if (!grid) return;
 
@@ -420,9 +410,9 @@
       .map(
         ([tbl, cnt]) => `
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
-          <div class="text-slate-500 font-bold">${tbl}</div>
+          <div class="text-slate-700 font-bold">${tbl}</div>
           <div class="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">${cnt}</div>
-          <div class="text-[10px] text-slate-400">${stats.available ? 'IndexedDB' : 'Local'}</div>
+          <div class="kk-text-13 text-slate-700">${stats.available ? 'IndexedDB' : 'Local'}</div>
         </div>
       `
       )
@@ -431,7 +421,9 @@
 
   function requirePassphrase() {
     if (!sessionPassphrase || sessionPassphrase.length < 6) {
-      KK.ui.showToast('Enter a secret passphrase (6+ chars) in Backup & Sync first.', 'error');
+      const adv = document.getElementById('kkBackupAdvancedDetails');
+      if (adv) adv.open = true;
+      KK.ui.showToast('Online sync ya restore ke liye niche Advanced Settings mein passphrase (6+ akshar) daalein.', 'error');
       return false;
     }
     return true;

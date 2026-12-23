@@ -25,28 +25,43 @@
   }
 
   function getCropStatusDisplay(metrics) {
+    const crop = metrics && metrics.crop;
+    const isDestroyed = crop && crop.status === 'destroyed';
     const bikri = Number(metrics && metrics.totalRevenue) || 0;
-    const lagat = Number(metrics && metrics.totalExpense) || 0;
-    const net = Number(metrics && metrics.netProfit) || 0;
+    const lagat =
+      Number(metrics && metrics.totalExpense) ||
+      (isDestroyed ? Number(crop.totalExpenseLoss) || 0 : 0);
+    const net = bikri - lagat;
+
+    if (isDestroyed) {
+      return {
+        valueText: formatINR(net < 0 ? net : 0),
+        netProfitColText: formatINR(net < 0 ? net : 0),
+        netProfitColorCls: net < 0 ? 'text-rose-700' : 'text-slate-700',
+        label: net < 0 ? 'Net Nuksaan' : 'Destroy / Kharabi',
+        colorCls: net < 0 ? 'text-rose-700' : 'text-slate-800',
+        sublabelColorCls: net < 0 ? 'text-rose-700' : 'text-slate-700'
+      };
+    }
 
     if (bikri === 0 && lagat === 0) {
       return {
         valueText: formatINR(0),
         netProfitColText: '—',
-        netProfitColorCls: 'text-slate-500',
+        netProfitColorCls: 'text-slate-700',
         label: 'Abhi Koi Entry Nahi',
-        colorCls: 'text-slate-600',
-        sublabelColorCls: 'text-slate-400'
+        colorCls: 'text-slate-800',
+        sublabelColorCls: 'text-slate-700'
       };
     }
     if (bikri === 0 && lagat > 0) {
       return {
         valueText: formatINR(lagat),
         netProfitColText: '—',
-        netProfitColorCls: 'text-slate-500',
+        netProfitColorCls: 'text-slate-700',
         label: 'Lagat (Stock Baaki)',
-        colorCls: 'text-amber-600',
-        sublabelColorCls: 'text-amber-700'
+        colorCls: 'text-amber-800',
+        sublabelColorCls: 'text-amber-900'
       };
     }
     if (bikri > 0 && bikri < lagat) {
@@ -54,9 +69,9 @@
         valueText: formatINR(net),
         netProfitColText: formatINR(net),
         netProfitColorCls: 'text-rose-700',
-        label: 'Nuksan / Loss',
+        label: 'Nuksan',
         colorCls: 'text-rose-700',
-        sublabelColorCls: 'text-rose-600'
+        sublabelColorCls: 'text-rose-700'
       };
     }
     return {
@@ -65,7 +80,7 @@
       netProfitColorCls: 'text-emerald-700',
       label: 'Munafa',
       colorCls: 'text-emerald-700',
-      sublabelColorCls: 'text-emerald-600'
+      sublabelColorCls: 'text-emerald-800'
     };
   }
 
@@ -79,17 +94,92 @@
     }[m]));
   }
 
+  const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const FULL_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+  function parseDateLike(val) {
+    if (!val) return null;
+    if (val instanceof Date) return Number.isNaN(val.getTime()) ? null : val;
+    if (typeof val === 'number') {
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const str = String(val).trim();
+    if (!str) return null;
+    if (/^\d+$/.test(str)) {
+      const d = new Date(Number(str));
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(str);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  function getISTParts(val) {
+    const d = parseDateLike(val);
+    if (!d) return null;
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: 'numeric',
+        day: '2-digit',
+        weekday: 'long',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }).formatToParts(d);
+      const map = {};
+      parts.forEach((p) => {
+        if (p.type !== 'literal') map[p.type] = p.value;
+      });
+      const monthIdx = (parseInt(map.month, 10) || 1) - 1;
+      return {
+        year: map.year,
+        monthShort: SHORT_MONTHS[monthIdx] || 'Jan',
+        day: String(map.day || '').padStart(2, '0'),
+        weekday: map.weekday || FULL_DAYS[d.getDay()],
+        timeStr: `${map.hour}:${map.minute} ${String(map.dayPeriod || '').toUpperCase()}`.trim()
+      };
+    } catch (_) {
+      const ist = new Date(d.getTime() + 330 * 60 * 1000);
+      const h24 = ist.getUTCHours();
+      const period = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 || 12;
+      const mins = String(ist.getUTCMinutes()).padStart(2, '0');
+      return {
+        year: String(ist.getUTCFullYear()),
+        monthShort: SHORT_MONTHS[ist.getUTCMonth()],
+        day: String(ist.getUTCDate()).padStart(2, '0'),
+        weekday: FULL_DAYS[ist.getUTCDay()],
+        timeStr: `${h12}:${mins} ${period}`
+      };
+    }
+  }
+
+  function formatISTDate(val) {
+    const p = getISTParts(val);
+    return p ? `${p.day} ${p.monthShort} ${p.year}` : '';
+  }
+
+  function formatISTTime(val) {
+    const p = getISTParts(val);
+    return p ? p.timeStr : '';
+  }
+
+  function formatISTDateTime(val, fallback = '') {
+    const dStr = formatISTDate(val);
+    const tStr = formatISTTime(val);
+    if (dStr && tStr) return `${dStr}, ${tStr}`;
+    return fallback || '';
+  }
+
   function getTodayFormatted() {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const d = new Date();
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    return formatISTDate(new Date());
   }
 
   function getTodayDisplay() {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const d = new Date();
-    return `${days[d.getDay()]}, ${getTodayFormatted()}`;
+    const p = getISTParts(new Date());
+    return p ? `${p.weekday}, ${p.day} ${p.monthShort} ${p.year}` : '';
   }
 
   function getPeriodDisplayLabel(period) {
@@ -205,18 +295,22 @@
 
     return `
       <div ${clickAttr} class="kk-kpi ${t.card} ${clickableCls}">
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-[11px] font-bold uppercase tracking-wider ${t.label} flex items-center gap-1.5">
+        <div class="kk-kpi-head">
+          <div class="kk-text-13 font-extrabold ${t.label} flex items-center gap-1.5 min-w-0">
             <span class="w-2 h-2 rounded-full ${t.dot} shrink-0"></span>
             <span class="truncate">${escapeHtml(label)}</span>
           </div>
-          ${badge ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/80 border border-slate-200 text-slate-700 shrink-0">${escapeHtml(badge)}</span>` : ''}
+          ${badge ? `<span class="kk-text-13 font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-800 shrink-0 leading-tight">${escapeHtml(badge)}</span>` : ''}
         </div>
-        <div class="mt-2">
-          <div class="text-lg sm:text-xl font-extrabold tabular-nums tracking-tight ${t.val}">${escapeHtml(value)}</div>
-          <div class="text-[11px] text-slate-500 font-medium mt-0.5">${escapeHtml(sublabel)}</div>
-          ${hint ? `<div class="text-[11px] font-extrabold ${t.label} mt-1.5">${escapeHtml(hint)}</div>` : ''}
-        </div>
+        <div class="kk-kpi-val text-lg sm:text-xl font-extrabold tabular-nums tracking-tight ${t.val}">${escapeHtml(value)}</div>
+        ${
+          sublabel || hint
+            ? `<div class="kk-kpi-footer">
+                ${sublabel ? `<div class="kk-text-13 text-slate-700 font-semibold">${escapeHtml(sublabel)}</div>` : ''}
+                ${hint ? `<div class="kk-text-13 font-extrabold ${t.label}">${escapeHtml(hint)}</div>` : ''}
+              </div>`
+            : ''
+        }
       </div>
     `;
   }
@@ -228,8 +322,8 @@
           ${icon}
         </div>
         <div>
-          <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(title)}</h3>
-          <p class="text-xs text-slate-500 mt-1">${escapeHtml(subtitle)}</p>
+          <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(title)}</h3>
+          ${subtitle ? `<p class="text-sm text-slate-700 mt-1">${escapeHtml(subtitle)}</p>` : ''}
         </div>
         ${actionHtml ? `<div class="pt-1">${actionHtml}</div>` : ''}
       </div>
@@ -237,39 +331,68 @@
   }
 
   function renderTransactionRow(t, crop, opts = {}) {
-    const cropBadge = crop
-      ? `${crop.icon} ${crop.hindiName}`
+    const cropBadgeInner = crop
+      ? `${svgIcon('sprout', 14)}<span>${escapeHtml(crop.hindiName || crop.name)}</span>`
       : t.type === 'store_purchase'
-      ? '🏚️ Godam Store'
-      : `🌾 ${t.cropLabel || 'General / Common'}`;
+      ? `${svgIcon('warehouse', 14)}<span>Godam Store</span>`
+      : `${svgIcon('sprout', 14)}<span>${escapeHtml(t.cropLabel || 'General / Common')}</span>`;
     const isLocked = Boolean(KK.store && KK.store.isEntryLocked(t));
+    const categoryDisplay =
+      KK.store && typeof KK.store.getCategoryDisplayLabel === 'function'
+        ? KK.store.getCategoryDisplayLabel(t.category)
+        : t.category;
+    const lockBadgeHtml = isLocked
+      ? `<span class="kk-locked-badge">${svgIcon('lock', 13)}<span>Final</span></span>`
+      : '';
 
     if (t.type === 'sale') {
+      const historyItems = Array.isArray(t.vasooliHistory) ? t.vasooliHistory : [];
+      const isSettledSale =
+        Number(t.pendingUdhaar) === 0 &&
+        (t.vasooliStatus === 'Paid / Poora Mila' || historyItems.length > 0);
+      const historyHtml =
+        historyItems.length > 0
+          ? `<div class="mt-1.5 space-y-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
+              <div class="kk-text-13 font-extrabold text-slate-800">Payment History</div>
+              ${historyItems
+                .slice()
+                .reverse()
+                .map((h) => {
+                  const when = formatISTDateTime(h.createdAt, h.date || t.date);
+                  return `<div class="kk-text-13 text-slate-700 font-semibold">${escapeHtml(when)} — <strong class="text-slate-900">${formatINR(h.amount)}</strong></div>`;
+                })
+                .join('')}
+            </div>`
+          : '';
       return `
         <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
-          <div class="min-w-0 space-y-1">
+          <div class="min-w-0 space-y-1.5">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-[11px] font-extrabold bg-kisan-50 text-kisan-800 border border-kisan-200 px-2 py-0.5 rounded-lg">${cropBadge}</span>
-              <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">Mandi Bikri</span>
-              <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(t.date)}</span>
+              <span class="kk-text-13 font-extrabold bg-kisan-50 text-kisan-800 border border-kisan-200 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5">${cropBadgeInner}</span>
+              <span class="kk-text-13 font-bold bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-md">Bikri</span>
+              <span class="kk-text-13 text-slate-700 font-semibold">${escapeHtml(t.date)}</span>
             </div>
-            <div class="text-sm font-bold text-slate-900">${escapeHtml(t.title)}</div>
-            <div class="text-xs text-slate-500">${escapeHtml(t.buyer)} • Received: <strong class="text-slate-700">${formatINR(t.receivedAmount)}</strong></div>
+            <div class="text-base font-bold text-slate-900">${escapeHtml(t.title)}</div>
+            <div class="kk-text-13 text-slate-700">${escapeHtml(t.buyer)} • Mila: <strong class="text-slate-900">${formatINR(t.receivedAmount)}</strong></div>
             ${
               t.pendingUdhaar > 0
-                ? `<button onclick="KisanKhata.actions.settleUdhaar('${t.id}')" class="mt-1 kk-btn kk-btn-sm kk-btn-amber">
-                    ⏳ Udhaar ${formatINR(t.pendingUdhaar)} • Mark Received ✓
+                ? `<button type="button" onclick="KisanKhata.modals.openVasooli('${escapeHtml(t.id)}')" class="mt-1 kk-btn kk-btn-sm kk-btn-amber">
+                    ${svgIcon('clock', 15)}
+                    <span>Udhaar ${formatINR(t.pendingUdhaar)} • Vasooli →</span>
                   </button>`
+                : isSettledSale
+                ? `<span class="mt-1 inline-flex items-center gap-1.5 kk-text-13 font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-200 px-2.5 py-1 rounded-lg">${svgIcon('check', 14)}<span>Paid / Poora Mila</span></span>`
                 : ''
             }
+            ${historyHtml}
           </div>
           <div class="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
             <div>
               <div class="flex items-center sm:justify-end gap-1.5">
                 <div class="text-base font-extrabold tabular-nums text-kisan-700">+${formatINR(t.netPayable)}</div>
-                ${isLocked ? '<span class="kk-locked-badge">🔒 Final</span>' : ''}
+                ${lockBadgeHtml}
               </div>
-              <div class="text-[11px] font-semibold text-slate-400">Net Payable</div>
+              <div class="kk-text-13 font-semibold text-slate-700">Kul Mila</div>
             </div>
           </div>
         </div>
@@ -284,37 +407,38 @@
     const typeLabel = isPendingAmount
       ? 'Baaki ₹'
       : isZeroHomeSeed
-      ? 'Home Seed (Sowing)'
+      ? 'Ghar Ka Beej'
       : t.type === 'store_purchase'
-      ? 'Store Buy'
+      ? 'Godam Kharid'
       : isFromStore
-      ? 'From Godam (Crop Lagat)'
-      : 'Field Lagat';
+      ? 'Godam Se Lagaya'
+      : 'Khet Kharcha';
     const amtText = isPendingAmount
       ? '₹ ?'
       : t.amount === 0
       ? formatINR(0)
       : `-${formatINR(t.amount)}`;
     const amtTone = isPendingAmount
-      ? 'text-amber-700'
+      ? 'text-amber-800'
       : t.amount === 0
       ? 'text-emerald-700'
       : 'text-rose-700';
     return `
       <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
-        <div class="min-w-0 space-y-1">
+        <div class="min-w-0 space-y-1.5">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg">${escapeHtml(cropBadge)}</span>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-md">${escapeHtml(t.category)}</span>
-            ${t.qtyText ? `<span class="text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md">${escapeHtml(t.qtyText)}</span>` : ''}
-            <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(t.date)}</span>
+            <span class="kk-text-13 font-extrabold bg-slate-100 text-slate-900 border border-slate-200 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5">${cropBadgeInner}</span>
+            <span class="kk-text-13 font-bold bg-rose-50 text-rose-800 border border-rose-200 px-2.5 py-0.5 rounded-md">${escapeHtml(categoryDisplay)}</span>
+            ${t.qtyText ? `<span class="kk-text-13 font-bold bg-emerald-50 text-emerald-900 border border-emerald-200 px-2.5 py-0.5 rounded-md">${escapeHtml(t.qtyText)}</span>` : ''}
+            <span class="kk-text-13 text-slate-700 font-semibold">${escapeHtml(t.date)}</span>
           </div>
-          <div class="text-sm font-bold text-slate-800">${escapeHtml(t.title)}</div>
+          <div class="text-base font-bold text-slate-900">${escapeHtml(t.title)}</div>
           ${isPendingAmount ? renderPendingAmountControl(t.id) : ''}
           ${
             isUdhaar
               ? `<button onclick="KisanKhata.actions.markExpensePaid('${t.id}')" class="mt-1 kk-btn kk-btn-sm kk-btn-amber">
-                  ⏳ Kiraya Udhaar • Mark Paid ✓
+                  ${svgIcon('clock', 15)}
+                  <span>Kiraya Udhaar • Chuka Diya</span>
                 </button>`
               : ''
           }
@@ -323,20 +447,73 @@
           <div>
             <div class="flex items-center sm:justify-end gap-1.5">
               <div class="text-base font-extrabold tabular-nums ${amtTone}">${amtText}</div>
-              ${isLocked ? '<span class="kk-locked-badge">🔒 Final</span>' : ''}
+              ${lockBadgeHtml}
             </div>
-            <div class="text-[11px] font-semibold ${isPendingAmount ? 'text-amber-700' : 'text-slate-400'}">${typeLabel}</div>
+            <div class="kk-text-13 font-semibold ${isPendingAmount ? 'text-amber-800' : 'text-slate-700'}">${typeLabel}</div>
           </div>
         </div>
       </div>
     `;
   }
 
+  const SVG_PATHS = {
+    bookOpen:
+      '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    fileText:
+      '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/>',
+    sliders:
+      '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+    calendar:
+      '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>',
+    clock:
+      '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    sprout:
+      '<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+    check:
+      '<polyline points="20 6 9 17 4 12"/>',
+    lock:
+      '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    download:
+      '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+    cloud:
+      '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+    rotateCcw:
+      '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+    warehouse:
+      '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    users:
+      '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    tractor:
+      '<path d="m10 11 11 .9a1 1 0 0 1 .8 1.1l-.665 4.158a1 1 0 0 1-.988.842H20"/><path d="M16 18h-5"/><path d="M18 5a1 1 0 0 0-1 1v5.573"/><path d="M3 4h8.129a1 1 0 0 1 .99.863L13 11.246"/><path d="M4 11V4"/><path d="M7 15h.01"/><path d="M8 10.1V4"/><circle cx="18" cy="18" r="2"/><circle cx="7" cy="15" r="5"/>',
+    fuel:
+      '<line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2 2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
+    layers:
+      '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    droplet:
+      '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+    zap:
+      '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    info:
+      '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    plus:
+      '<line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/>'
+  };
+
+  function svgIcon(name, size = 18, strokeWidth = 1.75) {
+    const body = SVG_PATHS[name] || '';
+    if (!body) return '';
+    return `<svg class="shrink-0" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+
   KK.ui = {
+    svgIcon,
     formatINR,
     formatRateWithUnit,
     getCropStatusDisplay,
     escapeHtml,
+    formatISTDate,
+    formatISTTime,
+    formatISTDateTime,
     getTodayFormatted,
     getTodayDisplay,
     getPeriodDisplayLabel,

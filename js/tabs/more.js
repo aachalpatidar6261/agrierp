@@ -15,28 +15,28 @@
         <button
           type="button"
           onclick="KisanKhata.actions.setMoreSubTab('crops')"
-          class="kk-seg-btn ${subTab === 'crops' ? 'is-active' : ''}"
+          class="kk-seg-btn py-2.5 text-sm ${subTab === 'crops' ? 'is-active' : ''}"
         >
           🌾 Crops & Land
         </button>
         <button
           type="button"
           onclick="KisanKhata.actions.setMoreSubTab('godam')"
-          class="kk-seg-btn ${subTab === 'godam' ? 'is-active' : ''}"
+          class="kk-seg-btn py-2.5 text-sm ${subTab === 'godam' ? 'is-active' : ''}"
         >
           🏚️ Godam & Store
         </button>
         <button
           type="button"
           onclick="KisanKhata.actions.setMoreSubTab('entry')"
-          class="kk-seg-btn ${subTab === 'entry' ? 'is-active' : ''}"
+          class="kk-seg-btn py-2.5 text-sm ${subTab === 'entry' ? 'is-active' : ''}"
         >
-          ✍️ Bikri / Stock
+          🌾 Bikri
         </button>
         <button
           type="button"
           onclick="KisanKhata.actions.setMoreSubTab('backup')"
-          class="kk-seg-btn ${subTab === 'backup' ? 'is-active' : ''}"
+          class="kk-seg-btn py-2.5 text-sm ${subTab === 'backup' ? 'is-active' : ''}"
         >
           ☁️ Backup & Sync
         </button>

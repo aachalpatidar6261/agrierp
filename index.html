@@ -44,15 +44,15 @@
           </svg>
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-lg font-extrabold tracking-tight leading-none">Kisan Khata</h1>
-            <span class="text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded-md">FarmLedger</span>
-          </div>
-          <p class="text-xs text-kisan-100 mt-1 font-medium flex items-center gap-1.5 flex-wrap">
-            <span>👨‍🌾 <strong id="headerFarmerName">My Farm</strong></span>
-            <span class="opacity-60">•</span>
-            <button type="button" onclick="KisanKhata.modals.openFarmSetup()" class="bg-black/25 hover:bg-black/35 px-2 py-0.5 rounded-full text-amber-200 font-bold transition">
-              Total: <span id="headerTotalLand">10</span> Bigha
+          <h1 class="text-lg font-extrabold tracking-tight leading-none">Kisan Khata</h1>
+          <p class="text-sm text-kisan-100 mt-1.5 font-semibold flex items-center gap-2 flex-wrap">
+            <span class="inline-flex items-center gap-1.5">
+              <svg class="shrink-0 opacity-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <strong id="headerFarmerName">My Farm</strong>
+            </span>
+            <span class="opacity-70">•</span>
+            <button type="button" onclick="KisanKhata.modals.openFarmSetup()" class="bg-black/25 hover:bg-black/35 px-3 py-1 rounded-full text-amber-200 font-bold text-sm transition">
+              Total: <span id="headerTotalLand">0</span> Bigha
             </button>
           </p>
         </div>
@@ -60,16 +60,12 @@
 
       <div class="flex items-center gap-2 flex-wrap">
         <span id="pwaOfflineBadge" class="hidden kk-btn kk-btn-sm bg-amber-400 text-slate-950 border-amber-300" title="Working offline">
-          📡 Offline
+          <svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></svg>
+          <span>Offline</span>
         </span>
         <button id="pwaInstallBtn" type="button" onclick="KisanKhata.pwa.promptInstall()" class="hidden kk-btn kk-btn-sm bg-white text-kisan-900 border-white">
-          📲 Install App
-        </button>
-        <button id="globalUdhaarPill" onclick="KisanKhata.actions.goToLedger('udhaar')" class="hidden kk-btn kk-btn-sm bg-amber-100 text-amber-950 border-amber-300">
-          ⏳ Baaki Lena: <span id="globalUdhaarAmt" class="tabular-nums">₹0</span>
-        </button>
-        <button id="headerClearDataBtn" type="button" onclick="KisanKhata.modals.openClearData()" class="kk-btn kk-btn-sm bg-white/15 hover:bg-white/25 text-white border-white/25">
-          🗑️ Clear Data
+          <svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          <span>Install App</span>
         </button>
       </div>
     </div>
@@ -78,18 +74,19 @@
   <!-- PWA SERVICE WORKER UPDATE BANNER -->
   <div id="pwaUpdateBanner" class="hidden bg-slate-900 text-white border-b border-slate-800">
     <div class="max-w-5xl mx-auto px-4 py-2 flex items-center justify-between gap-3 text-xs">
-      <span class="font-bold text-emerald-300">✨ New update available for offline Kisan Khata!</span>
+      <span class="font-bold text-emerald-300">New update available for offline Kisan Khata!</span>
       <button type="button" onclick="KisanKhata.pwa.applyUpdate()" class="kk-btn kk-btn-sm kk-btn-amber shrink-0">
-        Update App ↻
+        <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        <span>Update App</span>
       </button>
     </div>
   </div>
 
   <!-- STICKY 3-TAB NAVIGATION (Directly under top header, locked in place) -->
-  <div class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-    <div class="max-w-5xl mx-auto px-4 py-2">
+  <div class="sticky top-0 z-30 kk-tab-bar-wrap">
+    <div class="max-w-5xl mx-auto px-2 sm:px-4">
       <!-- 3-Tab Navigation Rail -->
-      <nav id="distributedTabBar" role="tablist" aria-label="Primary Farm Modules" class="grid grid-cols-3 gap-1.5">
+      <nav id="distributedTabBar" role="tablist" aria-label="Primary Farm Modules" class="grid grid-cols-3">
         <!-- Rendered dynamically by app.js -->
       </nav>
     </div>
@@ -103,10 +100,9 @@
   </main>
 
   <!-- UNIFORM FOOTER -->
-  <footer class="kk-safe-bottom border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-    <div class="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span class="font-semibold">Kisan Khata (FarmLedger) • Offline Diary & Khata 🇮🇳</span>
-      <span class="text-[11px] text-slate-400">Works 100% Offline</span>
+  <footer class="kk-safe-bottom kk-footer py-4 text-center text-sm text-slate-700">
+    <div class="max-w-5xl mx-auto px-4 flex items-center justify-center">
+      <span class="font-semibold">Kisan Khata • Apni Kheti ki Diary</span>
     </div>
   </footer>
 
@@ -114,28 +110,22 @@
   <!-- LIGHTWEIGHT SHARED MODAL 1: + ADD / EDIT CROP                         -->
   <!-- ===================================================================== -->
   <div id="addCropModal" onclick="if (event.target === this) KisanKhata.modals.closeAddCrop()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
-    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl kk-modal-panel-tall flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
-      <div class="px-5 py-3.5 bg-kisan-800 text-white flex items-center justify-between shrink-0">
-        <div>
-          <h3 id="modalCropTitle" class="text-base font-extrabold leading-tight">+ Nayi Fasal Jodein (Add Crop)</h3>
-          <p id="modalCropSubtitle" class="text-xs text-kisan-200">Allocate Bigha from Khali Zameen</p>
-        </div>
+    <div class="kk-compact-modal bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl kk-modal-panel-tall flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="kk-crop-modal-head bg-kisan-800 text-white flex items-center justify-between shrink-0">
+        <h3 id="modalCropTitle" class="text-base font-extrabold leading-tight">+ Nayi Fasal Jodein</h3>
         <button type="button" onclick="KisanKhata.modals.closeAddCrop()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
       </div>
 
-      <form onsubmit="KisanKhata.modals.submitCropForm(event)" class="p-4 sm:p-4 overflow-y-auto overscroll-contain space-y-3">
+      <form onsubmit="KisanKhata.modals.submitCropForm(event)" class="kk-crop-modal-body overflow-y-auto overscroll-contain">
         <input type="hidden" id="modalCropId" value="" />
-        <div id="modalCropSuggestions">
-          <label class="kk-label">Quick Suggestions (Tap to fill)</label>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Onion','Pyaz')" class="kk-btn kk-chip-suggest kk-btn-ghost">🧅 Onion (Pyaz)</button>
-            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Chickpea','Chana')" class="kk-btn kk-chip-suggest kk-btn-ghost">🫘 Chickpea (Chana)</button>
-            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Mustard','Sarson')" class="kk-btn kk-chip-suggest kk-btn-ghost">🌼 Mustard (Sarson)</button>
-            <button type="button" onclick="KisanKhata.modals.fillSuggestion('Potato','Aloo')" class="kk-btn kk-chip-suggest kk-btn-ghost">🥔 Potato (Aloo)</button>
-          </div>
+        <div id="modalCropSuggestions" class="kk-crop-suggest-row">
+          <button type="button" onclick="KisanKhata.modals.fillSuggestion('Onion','Pyaz')" class="kk-btn kk-chip-suggest kk-btn-ghost">🧅 Onion (Pyaz)</button>
+          <button type="button" onclick="KisanKhata.modals.fillSuggestion('Chickpea','Chana')" class="kk-btn kk-chip-suggest kk-btn-ghost">🫘 Chickpea (Chana)</button>
+          <button type="button" onclick="KisanKhata.modals.fillSuggestion('Mustard','Sarson')" class="kk-btn kk-chip-suggest kk-btn-ghost">🌼 Mustard (Sarson)</button>
+          <button type="button" onclick="KisanKhata.modals.fillSuggestion('Potato','Aloo')" class="kk-btn kk-chip-suggest kk-btn-ghost">🥔 Potato (Aloo)</button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="kk-crop-grid grid grid-cols-1 sm:grid-cols-2">
           <div>
             <label class="kk-label">Crop Name (English) *</label>
             <input type="text" id="modalCropName" required placeholder="e.g., Onion" class="kk-input" />
@@ -149,41 +139,117 @@
             <select id="modalCropSeason" onchange="KisanKhata.modals.updateLandHint()" class="kk-select">
               <option value="Rabi 2026-27">Rabi 2026-27</option>
               <option value="Kharif 2026">Kharif 2026</option>
+              <option value="Zaid 2026">Zaid 2026</option>
             </select>
           </div>
           <div>
             <label class="kk-label">Bigha Allocated *</label>
-            <input type="number" id="modalCropBigha" step="0.5" min="0.5" value="2" required class="kk-input" />
+            <input type="number" id="modalCropBigha" step="0.5" min="0.5" value="1" oninput="KisanKhata.modals.updateLandHint({ preserveInput: true })" required class="kk-input" />
           </div>
         </div>
 
-        <div id="modalCropLandHint" class="bg-kisan-50 border border-kisan-200 rounded-xl px-3 py-2.5 text-xs font-bold text-kisan-900"></div>
+        <div id="modalCropSeedBox" class="kk-seed-src-box">
+          <div class="kk-seed-src-head">
+            <span class="kk-seed-src-label">Beej Kahan Se?</span>
+            <div class="kk-seed-src-row" role="group" aria-label="Beej Kahan Se?">
+              <button type="button" data-seed-source="market" onclick="KisanKhata.modals.setCropSeedSource('market')" class="kk-seed-src-chip">Market</button>
+              <button type="button" data-seed-source="godam" onclick="KisanKhata.modals.setCropSeedSource('godam')" class="kk-seed-src-chip">Godam</button>
+              <button type="button" data-seed-source="later" onclick="KisanKhata.modals.setCropSeedSource('later')" class="kk-seed-src-chip is-active">Baad Mein</button>
+            </div>
+          </div>
 
-        <button type="submit" id="modalCropSubmitBtn" class="kk-btn kk-btn-lg kk-btn-primary w-full">Create Crop & Allocate Land ✓</button>
+          <div id="modalSeedMarketFields" class="kk-seed-inline-grid hidden">
+            <div>
+              <label for="modalSeedMarketQty" class="kk-label">Qty (kg)</label>
+              <input type="number" id="modalSeedMarketQty" step="0.5" min="0.5" placeholder="e.g., 10" class="kk-input" />
+            </div>
+            <div>
+              <label for="modalSeedMarketCost" class="kk-label">Seed Cost ₹ *</label>
+              <input type="number" id="modalSeedMarketCost" step="1" min="1" placeholder="e.g., 1500" class="kk-input" />
+            </div>
+          </div>
+
+          <div id="modalSeedGodamFields" class="hidden">
+            <div id="modalSeedGodamInputs" class="kk-seed-inline-grid--godam">
+              <div>
+                <label for="modalSeedGodamItem" class="kk-label">Godam Beej *</label>
+                <select id="modalSeedGodamItem" onchange="KisanKhata.modals.onCropSeedGodamChange()" class="kk-select"></select>
+              </div>
+              <div>
+                <label for="modalSeedGodamQty" class="kk-label">Use Qty (kg)</label>
+                <input type="number" id="modalSeedGodamQty" step="0.5" min="0.5" oninput="this.setCustomValidity('')" placeholder="e.g., 10" class="kk-input" />
+              </div>
+            </div>
+            <p id="modalSeedGodamEmpty" class="hidden kk-seed-godam-empty">Godam mein abhi koi Beej stock nahi hai.</p>
+          </div>
+        </div>
+
+        <div id="modalCropLandHint" class="bg-kisan-50 border border-kisan-200 rounded-xl px-3 py-1.5 text-sm font-bold text-kisan-900"></div>
+
+        <div id="modalQuickLandBox" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-1.5">
+          <label for="modalQuickTotalLand" class="kk-text-13 font-extrabold text-amber-950 block">Total Farm Zameen Set / Badhayein (Bigha)</label>
+          <div class="flex items-center gap-2">
+            <input type="number" id="modalQuickTotalLand" step="0.5" min="0.5" placeholder="e.g., 10" class="kk-input bg-white flex-1" />
+            <button type="button" onclick="KisanKhata.modals.applyQuickTotalLand()" class="kk-btn kk-btn-sm kk-btn-amber shrink-0">Total Set Karein</button>
+          </div>
+        </div>
+
+        <button type="submit" id="modalCropSubmitBtn" class="kk-btn kk-btn-lg kk-btn-primary w-full">Fasal Save Karein ✓</button>
       </form>
     </div>
   </div>
 
   <!-- ===================================================================== -->
-  <!-- LIGHTWEIGHT SHARED MODAL 2: + ADD HARVEST (UPAJ)                      -->
+  <!-- LIGHTWEIGHT SHARED MODAL 2: + ADD HARVEST / UPAJ HO GAYI              -->
   <!-- ===================================================================== -->
   <div id="harvestModal" onclick="if (event.target === this) KisanKhata.modals.closeHarvest()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-kisan-700 text-white flex items-center justify-between">
         <div>
-          <h3 class="text-base font-extrabold">🌾 Nayi Upaj (Add Harvest)</h3>
-          <p id="modalHarvestSubtitle" class="text-xs text-kisan-100">Crop Name</p>
+          <h3 id="modalHarvestTitle" class="text-base font-extrabold">Nayi Upaj (Add Harvest)</h3>
+          <p id="modalHarvestSubtitle" class="text-sm text-kisan-100">Crop Name</p>
         </div>
-        <button onclick="KisanKhata.modals.closeHarvest()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+        <button type="button" onclick="KisanKhata.modals.closeHarvest()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
       </div>
 
       <form onsubmit="KisanKhata.modals.submitHarvest(event)" class="p-4 sm:p-5 space-y-4">
         <input type="hidden" id="modalHarvestCropId" />
+        <input type="hidden" id="modalHarvestMode" value="add" />
         <div>
-          <label class="kk-label">Harvested Quantity to Add to Godam (Quintals)</label>
+          <label id="modalHarvestQtyLabel" class="kk-label">Harvested Quantity to Add to Godam (Quintals)</label>
           <input type="number" id="modalHarvestQty" step="0.5" min="0.5" required placeholder="e.g., 12" class="kk-input text-base font-extrabold" />
         </div>
-        <button type="submit" class="kk-btn kk-btn-lg kk-btn-primary w-full">Add Quintals to Godam ✓</button>
+        <button type="submit" id="modalHarvestSubmitBtn" class="kk-btn kk-btn-lg kk-btn-primary w-full">Add Quintals to Godam ✓</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 2B: DESTROY / KHARABI CROP                   -->
+  <!-- ===================================================================== -->
+  <div id="destroyCropModal" onclick="if (event.target === this) KisanKhata.modals.closeDestroyCrop()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-rose-700 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Destroy / Kharabi Mark Karein</h3>
+          <p id="modalDestroySubtitle" class="text-sm text-rose-100">Crop Name</p>
+        </div>
+        <button type="button" onclick="KisanKhata.modals.closeDestroyCrop()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <form onsubmit="KisanKhata.modals.submitDestroyCrop(event)" class="p-4 sm:p-5 space-y-4">
+        <input type="hidden" id="modalDestroyCropId" />
+        <p class="text-sm text-slate-800 leading-relaxed">
+          Is fasal ki zameen khali ho jayegi. Fasal ka purana kharcha aur bikri hisaab <strong>Hisaab</strong> mein surakshit rahega.
+        </p>
+        <div>
+          <label for="modalDestroyReason" class="kk-label">Kaaran (Optional)</label>
+          <input type="text" id="modalDestroyReason" placeholder="e.g., Barish / Keeda / Paala" class="kk-input" />
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="KisanKhata.modals.closeDestroyCrop()" class="kk-btn kk-btn-md kk-btn-ghost flex-1">Cancel</button>
+          <button type="submit" class="kk-btn kk-btn-md kk-btn-danger flex-1 font-extrabold">Destroy Mark Karein</button>
+        </div>
       </form>
     </div>
   </div>
@@ -208,7 +274,8 @@
         </div>
         <div>
           <label class="kk-label">Total Farm Land (Bigha)</label>
-          <input type="number" id="modalFarmLand" step="0.5" min="0.5" required placeholder="e.g., 10" class="kk-input text-base font-extrabold" />
+          <input type="number" id="modalFarmLand" step="0.5" min="0" required placeholder="e.g., 10" class="kk-input text-base font-extrabold" />
+          <p id="modalFarmLandLockHint" class="hidden kk-text-13 font-bold text-amber-900 mt-1.5"></p>
         </div>
         <button type="submit" class="kk-btn kk-btn-lg kk-btn-primary w-full">Save Farm Setup ✓</button>
       </form>
@@ -367,24 +434,20 @@
     <div class="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
       <div class="px-5 py-4 bg-rose-700 text-white flex items-center justify-between gap-3 shrink-0">
         <div class="min-w-0">
-          <h3 id="modalBreakdownTitle" class="text-base font-extrabold leading-tight">Kul Kharcha Breakdown</h3>
-          <p id="modalBreakdownSubtitle" class="text-xs text-rose-100 mt-0.5 truncate">Itemized farm expense summary</p>
+          <h3 id="modalBreakdownTitle" class="text-base font-extrabold leading-tight">Kul Kharcha</h3>
+          <p id="modalBreakdownSubtitle" class="text-sm text-rose-100 mt-0.5 truncate"></p>
         </div>
-        <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold shrink-0">✕</button>
+        <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown()" class="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold shrink-0">✕</button>
       </div>
 
       <div id="modalBreakdownBody" class="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-5 flex-1">
         <!-- Populated dynamically by KisanKhata.modals.openKharchaBreakdown() -->
       </div>
 
-      <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
         <div>
-          <div id="modalBreakdownTotalLabel" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Grand Total (Matches Kul Kharcha)</div>
+          <div id="modalBreakdownTotalLabel" class="kk-text-13 font-bold text-slate-200">Kul Kharcha</div>
           <div id="modalBreakdownGrandTotal" class="text-lg font-extrabold tabular-nums text-amber-300">₹0</div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="modalBreakdownLedgerBtn" type="button" onclick="KisanKhata.modals.closeKharchaBreakdown(); KisanKhata.actions.goToLedger('expense');" class="kk-btn kk-btn-sm bg-white/10 hover:bg-white/20 text-white border-white/20">Open Khata Bahi →</button>
-          <button type="button" onclick="KisanKhata.modals.closeKharchaBreakdown()" class="kk-btn kk-btn-sm bg-white text-slate-900 border-white font-extrabold">Close</button>
         </div>
       </div>
     </div>
@@ -455,14 +518,14 @@
         <input type="hidden" id="modalPendingTxId" />
 
         <!-- Read-only locked context -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-sm">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span id="modalPendingCrop" class="text-[11px] font-extrabold bg-white text-slate-800 border border-slate-200 px-2 py-0.5 rounded-lg"></span>
-            <span id="modalPendingCategory" class="text-[11px] font-bold bg-kisan-50 text-kisan-800 border border-kisan-200 px-2 py-0.5 rounded-lg"></span>
+            <span id="modalPendingCrop" class="kk-text-13 font-extrabold bg-white text-slate-900 border border-slate-200 px-2.5 py-1 rounded-lg"></span>
+            <span id="modalPendingCategory" class="kk-text-13 font-bold bg-kisan-50 text-kisan-800 border border-kisan-200 px-2.5 py-1 rounded-lg"></span>
           </div>
           <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Work Description (Locked)</span>
-            <p id="modalPendingDesc" class="text-sm font-extrabold text-slate-900 mt-0.5"></p>
+            <span class="kk-text-13 font-bold text-slate-700 block">Kaam</span>
+            <p id="modalPendingDesc" class="text-base font-extrabold text-slate-900 mt-0.5"></p>
           </div>
         </div>
 
@@ -478,7 +541,7 @@
             placeholder="e.g., 800"
             class="kk-input text-lg font-extrabold bg-white"
           />
-          <p class="text-[11px] text-slate-500 font-semibold mt-1.5">🔒 Save hone ke baad yeh entry final (lock) ho jayegi.</p>
+          <p class="kk-text-13 text-slate-700 font-semibold mt-1.5">🔒 Save hone ke baad yeh entry final (lock) ho jayegi.</p>
         </div>
 
         <div class="flex gap-2">
@@ -486,6 +549,108 @@
           <button type="submit" class="kk-btn kk-btn-md kk-btn-primary flex-1 font-extrabold">Save ₹ (Final)</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 7: VASOOLI (PART-PAYMENT RECEIPT)            -->
+  <!-- ===================================================================== -->
+  <div id="vasooliModal" onclick="if (event.target === this) KisanKhata.modals.closeVasooli()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl kk-modal-panel-tall flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 bg-amber-500 text-slate-950 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-extrabold">Vasooli (Baaki Lena)</h3>
+          <p id="vasooliModalSubtitle" class="text-xs font-bold text-amber-950/80">Udhaar bikri ka hisaab</p>
+        </div>
+        <button type="button" onclick="KisanKhata.modals.closeVasooli()" class="w-8 h-8 rounded-full bg-black/10 hover:bg-black/20 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-3.5">
+        <div id="vasooliEmptyState" class="hidden py-6 text-center space-y-2">
+          <p class="text-base font-extrabold text-slate-800">Abhi koi Baaki Lena (Udhaar) nahi hai.</p>
+          <p class="kk-text-13 text-slate-700 font-semibold">Sabhi mandi bikri ka poora paisa mil chuka hai.</p>
+        </div>
+
+        <div id="vasooliContentWrap" class="space-y-3.5">
+          <div id="vasooliSaleSelectorWrap" class="space-y-1.5">
+            <span class="kk-text-13 font-extrabold text-slate-800 block">Pending Sales (Chunein)</span>
+            <div id="vasooliSaleList" class="kk-vasooli-sale-list"></div>
+          </div>
+
+          <div class="kk-vasooli-summary-card">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="min-w-0">
+                <span class="kk-text-13 font-bold text-slate-700 block">Vyapari / Mandi</span>
+                <div id="vasooliVyapari" class="text-base font-extrabold text-slate-900 truncate"></div>
+              </div>
+              <div class="min-w-0">
+                <span class="kk-text-13 font-bold text-slate-700 block">Fasal</span>
+                <div id="vasooliCrop" class="text-base font-extrabold text-kisan-800 truncate"></div>
+              </div>
+            </div>
+
+            <div class="kk-vasooli-summary-grid">
+              <div>
+                <span class="kk-text-13 font-bold text-slate-700 block">Total Sale</span>
+                <div id="vasooliTotalSale" class="text-base font-extrabold text-slate-900 tabular-nums"></div>
+              </div>
+              <div>
+                <span class="kk-text-13 font-bold text-slate-700 block">Remaining Baaki</span>
+                <div id="vasooliRemainingBaaki" class="text-base font-extrabold text-amber-800 tabular-nums"></div>
+              </div>
+            </div>
+          </div>
+
+          <form onsubmit="KisanKhata.modals.submitVasooli(event)" class="space-y-3">
+            <input type="hidden" id="vasooliTxId" />
+
+            <div class="kk-vasooli-mode-row" role="group" aria-label="Payment Option">
+              <button
+                type="button"
+                id="vasooliFullOptionBtn"
+                data-vasooli-option="full"
+                onclick="KisanKhata.modals.setVasooliOption('full')"
+                class="kk-vasooli-mode-chip is-active"
+              >
+                Full Payment (₹0)
+              </button>
+              <button
+                type="button"
+                id="vasooliPartOptionBtn"
+                data-vasooli-option="part"
+                onclick="KisanKhata.modals.setVasooliOption('part')"
+                class="kk-vasooli-mode-chip"
+              >
+                Part Payment
+              </button>
+            </div>
+
+            <div id="vasooliPartWrap" class="hidden space-y-1.5">
+              <label for="vasooliAmountInput" class="kk-label">Amount Received ₹ *</label>
+              <input
+                type="number"
+                id="vasooliAmountInput"
+                inputmode="numeric"
+                min="1"
+                step="1"
+                oninput="KisanKhata.modals.onVasooliAmountInput(this.value)"
+                placeholder="e.g., 20000"
+                class="kk-input bg-white font-extrabold"
+              />
+              <p id="vasooliRemainingHint" class="kk-text-13 font-extrabold text-amber-900"></p>
+            </div>
+
+            <div class="pt-1">
+              <button type="submit" id="vasooliSubmitBtn" class="kk-btn kk-btn-lg kk-btn-primary w-full font-extrabold">Vasooli Save Karein (₹0)</button>
+            </div>
+          </form>
+
+          <div id="vasooliHistoryWrap" class="kk-vasooli-history hidden">
+            <span class="kk-text-13 font-extrabold text-slate-800 block">Payment History</span>
+            <div id="vasooliHistoryList" class="kk-vasooli-history-list"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
