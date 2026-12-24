@@ -151,14 +151,16 @@
       assistant: 'more'
     };
     if (st.activeTab && tabMap[st.activeTab]) {
-      if (['crops', 'godam', 'entry', 'backup'].includes(st.activeTab)) {
+      if (['godam', 'entry', 'backup'].includes(st.activeTab)) {
         st.moreSubTab = st.activeTab;
+      } else if (st.activeTab === 'crops') {
+        st.moreSubTab = 'godam';
       }
       st.activeTab = tabMap[st.activeTab];
     } else if (!['diary', 'hisaab', 'more'].includes(st.activeTab)) {
       st.activeTab = 'diary';
     }
-    if (!st.moreSubTab) st.moreSubTab = 'crops';
+    if (!['godam', 'entry', 'backup'].includes(st.moreSubTab)) st.moreSubTab = 'godam';
     return st;
   }
 
@@ -255,7 +257,7 @@
         if (roundedLand < lockedBigha) {
           return {
             ok: false,
-            error: `Abhi ${lockedBigha} Bigha mein chalu fasal khadi hai. Total Zameen ${lockedBigha} Bigha se kam nahi kar sakte.`
+            error: `Abhi ${lockedBigha} Bigha mein fasal lagi hai — total zameen ${lockedBigha} Bigha se kam nahi ho sakti.`
           };
         }
         this.state.totalLandBigha = roundedLand;
@@ -608,7 +610,10 @@
       const seedItems = Object.entries(s)
         .filter(([, it]) => it && it.kind === 'seed')
         .map(([key, it]) => Object.assign({ key }, it));
-      const items = [...coreItems, ...seedItems];
+      const customItems = Object.entries(s)
+        .filter(([, it]) => it && it.kind === 'custom')
+        .map(([key, it]) => Object.assign({ key }, it));
+      const items = [...coreItems, ...seedItems, ...customItems];
       const inputValue = items.reduce((acc, it) => acc + it.qty * it.avgCost, 0);
 
       const periodCrops = this.getCropsForPeriod(period);
@@ -827,27 +832,65 @@
       return { ok: true, crop };
     },
 
-    addHarvest(cropId, qty) {
-      const crop = this.getCropById(cropId);
-      if (!crop || qty <= 0) return { ok: false, error: 'Invalid crop or quantity.' };
-      crop.harvestedQuintals = +(crop.harvestedQuintals + qty).toFixed(2);
-      this.save();
-      return { ok: true, crop, qty };
-    },
-
-    markCropHarvested(cropId, qty = 0) {
+    processCropHarvest(cropId, { qty = 0, unit = 'qtl', destination = 'godam', complete = false } = {}) {
       const crop = this.getCropById(cropId);
       if (!crop) return { ok: false, error: 'Fasal nahi mili.' };
-      const parsedQty = parseFloat(qty) || 0;
-      if (parsedQty < 0) return { ok: false, error: 'Sahi Quintal darj karein.' };
-      if (parsedQty > 0) {
-        crop.harvestedQuintals = +(crop.harvestedQuintals + parsedQty).toFixed(2);
+
+      const normalizedUnit = unit === 'kg' ? 'kg' : 'qtl';
+      const normalizedDest = destination === 'mandi_direct' ? 'mandi_direct' : 'godam';
+
+      if (normalizedDest === 'mandi_direct') {
+        crop.status = 'harvested';
+        crop.harvestDestination = 'mandi_direct';
+        crop.weightPending = true;
+        crop.harvestedAt =
+          KK.ui && typeof KK.ui.getTodayFormatted === 'function' ? KK.ui.getTodayFormatted() : '';
+        this.save();
+        return { ok: true, crop, qty: 0, addedQtl: 0, unit: normalizedUnit, destination: normalizedDest };
       }
-      crop.status = 'harvested';
-      crop.harvestedAt =
-        KK.ui && typeof KK.ui.getTodayFormatted === 'function' ? KK.ui.getTodayFormatted() : '';
+
+      const parsedQty = parseFloat(qty) || 0;
+      if (parsedQty <= 0) {
+        return { ok: false, error: 'Kitna nikla sahi matra darj karein.' };
+      }
+
+      const addedQtl =
+        normalizedUnit === 'kg' ? +(parsedQty / 100).toFixed(4) : +parsedQty.toFixed(4);
+      crop.harvestedQuintals = +((Number(crop.harvestedQuintals) || 0) + addedQtl).toFixed(4);
+      crop.harvestUnit = normalizedUnit;
+      crop.harvestQtyRaw = parsedQty;
+      crop.harvestDestination = 'godam';
+      crop.weightPending = false;
+      if (complete) {
+        crop.status = 'harvested';
+        crop.harvestedAt =
+          KK.ui && typeof KK.ui.getTodayFormatted === 'function' ? KK.ui.getTodayFormatted() : '';
+      }
       this.save();
-      return { ok: true, crop, qty: parsedQty };
+      return {
+        ok: true,
+        crop,
+        qty: parsedQty,
+        addedQtl,
+        unit: normalizedUnit,
+        destination: normalizedDest
+      };
+    },
+
+    addHarvest(cropId, qtyOrOpts, unit = 'qtl') {
+      const opts =
+        qtyOrOpts && typeof qtyOrOpts === 'object'
+          ? qtyOrOpts
+          : { qty: qtyOrOpts, unit, destination: 'godam', complete: false };
+      return this.processCropHarvest(cropId, opts);
+    },
+
+    markCropHarvested(cropId, qtyOrOpts = 0, unit = 'qtl') {
+      const opts =
+        qtyOrOpts && typeof qtyOrOpts === 'object'
+          ? Object.assign({ complete: true }, qtyOrOpts)
+          : { qty: qtyOrOpts, unit, destination: 'godam', complete: true };
+      return this.processCropHarvest(cropId, opts);
     },
 
     markCropDestroyed(cropId, reason = '') {
@@ -887,7 +930,35 @@
       return { ok: true, crop };
     },
 
-    recordStorePurchase({ itemKey, itemName, unit, kind, qty, rate, season, date, createdAt }) {
+    getCustomGodamCategories() {
+      if (!Array.isArray(this.state.customGodamCategories)) {
+        this.state.customGodamCategories = [];
+      }
+      return this.state.customGodamCategories;
+    },
+
+    addCustomGodamCategory(label) {
+      const clean = String(label || '').replace(/\s+/g, ' ').trim();
+      if (!clean) {
+        return { ok: false, error: 'Kripya category ka naam likhein.' };
+      }
+      const list = this.getCustomGodamCategories();
+      const lower = clean.toLowerCase();
+      const reserved = ['seed', 'seed (beej)', 'beej', 'urea / khad', 'tractor/diesel', 'dawai / spray'];
+      if (reserved.includes(lower) || list.some((c) => String(c.label || '').toLowerCase() === lower)) {
+        return { ok: false, error: 'Yeh category pehle se maujood hai.' };
+      }
+      const slug = clean.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'cat';
+      const newCat = {
+        id: `custom_cat_${slug}_${Date.now().toString(36).slice(-4)}`,
+        label: clean
+      };
+      list.push(newCat);
+      this.save();
+      return { ok: true, category: newCat };
+    },
+
+    recordStorePurchase({ itemKey, itemName, unit, kind, customCategory, qty, rate, season, date, createdAt }) {
       if (qty <= 0 || rate <= 0) {
         return { ok: false, error: 'Enter valid quantity and rate.' };
       }
@@ -918,6 +989,30 @@
         } else if (unit && item.unit !== unit) {
           item.unit = unit;
         }
+      } else if (!item && kind === 'custom') {
+        const cleanName = String(itemName || customCategory || '').trim();
+        if (!cleanName) {
+          return { ok: false, error: 'Please enter an Item name.' };
+        }
+        const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+        resolvedKey = `custom_${slug || Date.now()}`;
+        item = this.state.store[resolvedKey];
+        if (!item) {
+          item = {
+            key: resolvedKey,
+            name: cleanName,
+            kind: 'custom',
+            customCategory: String(customCategory || cleanName).trim(),
+            unit: unit || 'Piece',
+            qty: 0,
+            avgCost: 0,
+            icon: '📦',
+            lowThreshold: 1
+          };
+          this.state.store[resolvedKey] = item;
+        } else if (unit && item.unit !== unit) {
+          item.unit = unit;
+        }
       }
 
       if (!item) {
@@ -931,11 +1026,13 @@
       const category =
         item.kind === 'seed'
           ? 'Seed'
+          : item.kind === 'custom'
+          ? item.customCategory || customCategory || 'Other (Anya)'
           : resolvedKey === 'Diesel'
           ? 'Diesel/Machinery'
           : 'Urea/Khad';
       const unitLabel =
-        item.kind === 'seed'
+        item.kind === 'seed' || item.kind === 'custom'
           ? `${qty} ${item.unit} ${item.name} (₹${rate}/${item.unit})`
           : resolvedKey === 'Diesel'
           ? `${qty}L Diesel (₹${rate}/L)`
@@ -1054,12 +1151,43 @@
       return { ok: true, crop, amount };
     },
 
+    recordPendingSeedExpense({ cropId, season, cropLabel, date, createdAt }) {
+      const crop = cropId ? this.getCropById(cropId) : null;
+      const resolvedLabel = crop ? crop.hindiName || crop.name : cropLabel || 'Fasal';
+      const resolvedSeason = crop ? crop.season : season || this.getActiveSeasonForWrite();
+      const todayStr =
+        date ||
+        (KK.ui && typeof KK.ui.getTodayFormatted === 'function' ? KK.ui.getTodayFormatted() : '');
+      const tx = {
+        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        type: 'expense',
+        seedSource: 'later',
+        season: resolvedSeason,
+        cropId: crop ? crop.id : null,
+        cropLabel: resolvedLabel,
+        category: 'Seed',
+        title: 'Market Purchase / Beej (Payment Pending)',
+        amount: null,
+        status: 'pending_amount',
+        isLocked: false,
+        date: todayStr,
+        paymentStatus: 'Paid',
+        createdAt: createdAt || new Date().toISOString()
+      };
+      this.state.transactions.push(tx);
+      this.save();
+      return { ok: true, tx };
+    },
+
     recordBikri({ cropId, qty, rate, deductions, received, buyer, date, createdAt }) {
       const m = this.getCropMetrics(cropId);
       if (!m || qty <= 0 || rate <= 0) {
         return { ok: false, error: 'Please enter valid Quintals and Mandi Rate' };
       }
-      if (qty > m.remainingStock) {
+      if (m.crop.weightPending) {
+        m.crop.harvestedQuintals = +((Number(m.crop.harvestedQuintals) || 0) + qty).toFixed(4);
+        m.crop.weightPending = false;
+      } else if (qty > m.remainingStock) {
         return {
           ok: false,
           error: `Only ${m.remainingStock} Quintals available in Godam! Record harvest first if needed.`
@@ -1070,7 +1198,7 @@
       const net = Math.max(0, Math.round(gross - deductions));
       const udhaar = Math.max(0, Math.round(net - received));
 
-      m.crop.soldQuintals = +(m.crop.soldQuintals + qty).toFixed(2);
+      m.crop.soldQuintals = +((Number(m.crop.soldQuintals) || 0) + qty).toFixed(4);
       this.state.transactions.push({
         id: 'tx_' + Date.now(),
         type: 'sale',
@@ -1717,6 +1845,9 @@
       tx.amount = Math.round(parsed);
       tx.status = 'completed';
       tx.isLocked = true;
+      if (tx.seedSource === 'later') {
+        tx.title = `Market Purchase: ${tx.cropLabel || 'Fasal'} Beej`;
+      }
       this.save();
       return { ok: true, tx };
     },

@@ -43,7 +43,7 @@
     selectedPeriod: 'Rabi 2026-27',
     selectedCropId: 'ALL',
     activeTab: 'diary',
-    moreSubTab: 'crops',       // 'crops' | 'godam' | 'entry' | 'backup'
+    moreSubTab: 'godam',       // 'godam' | 'entry' | 'backup'
     entrySubTab: 'kharcha',   // 'kharcha' | 'bikri' | 'oldstock'
     godamSubTab: 'inputs',    // 'inputs' | 'harvest'
     ledgerFilter: 'ALL',      // 'ALL' | 'expense' | 'sale' | 'store_purchase' | 'udhaar'

@@ -6,23 +6,83 @@
 
   const KK = (global.KisanKhata = global.KisanKhata || {});
 
+  const GODAM_UNIT_OPTIONS = [
+    { value: 'Kg', label: 'Kg', shortLabel: 'Kg' },
+    { value: 'Bags', label: 'Bag (Bori)', shortLabel: 'Bag' },
+    { value: 'Liter', label: 'Liter (L)', shortLabel: 'Liter' },
+    { value: 'ml', label: 'ml', shortLabel: 'ml' },
+    { value: 'Hour', label: 'Hour / Time (Tractor)', shortLabel: 'Hour' },
+    { value: 'Piece', label: 'Piece / No.', shortLabel: 'Piece' },
+    { value: '__OTHER__', label: 'Other (Manual)', shortLabel: 'Unit' }
+  ];
+
+  function normalizeGodamUnit(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return { selectVal: 'Kg', manualVal: '' };
+    const lower = clean.toLowerCase();
+    if (lower === 'kg') return { selectVal: 'Kg', manualVal: '' };
+    if (lower === 'bags' || lower === 'bag' || lower === 'bori') {
+      return { selectVal: 'Bags', manualVal: '' };
+    }
+    if (lower === 'liter' || lower === 'liters' || lower === 'l') {
+      return { selectVal: 'Liter', manualVal: '' };
+    }
+    if (lower === 'ml') return { selectVal: 'ml', manualVal: '' };
+    if (lower === 'hour' || lower === 'hours' || lower === 'time') {
+      return { selectVal: 'Hour', manualVal: '' };
+    }
+    if (lower === 'piece' || lower === 'pieces' || lower === 'no' || lower === 'no.') {
+      return { selectVal: 'Piece', manualVal: '' };
+    }
+    if (clean === '__OTHER__') return { selectVal: '__OTHER__', manualVal: '' };
+    return { selectVal: '__OTHER__', manualVal: clean };
+  }
+
+  function resolveUnitDisplay(selectVal, manualVal) {
+    if (selectVal === '__OTHER__') {
+      const m = String(manualVal || '').trim();
+      return {
+        label: m || 'Unit',
+        storageUnit: m
+      };
+    }
+    const found = GODAM_UNIT_OPTIONS.find((o) => o.value === selectVal);
+    return {
+      label: found ? found.shortLabel : selectVal || 'Unit',
+      storageUnit: selectVal || 'Kg'
+    };
+  }
+
   const formState = {
     cat: 'Seed',
     seedMode: 'buy_seed',      // 'buy_seed' | 'use_seed' | 'direct'
     seedItemKey: '',
     seedName: '',
-    seedUnit: 'kg',
+    seedUnit: 'Kg',
+    seedManualUnit: '',
     khadMode: 'buy',           // 'buy' | 'use'
     khadItem: 'Urea',
+    khadUnit: 'Bags',
+    khadManualUnit: '',
     machineryMode: 'buy_diesel', // 'own_tractor' | 'rented' | 'buy_diesel'
+    dieselName: 'Diesel',
+    dieselUnit: 'Liter',
+    dieselManualUnit: '',
     mazdoorMode: 'daily',      // 'daily' | 'theka'
     splitByBigha: false,
     prefillCropId: null,
     kharchaCropChoice: '',
     resetAfterSave: false,
     savedBannerMsg: '',
+    dawaiName: '',
+    dawaiUnit: 'ml',
+    dawaiManualUnit: '',
     isSaving: false,
-    showOldStockForm: false
+    showOldStockForm: false,
+    showAddCategoryInput: false,
+    customItemName: '',
+    customItemUnit: 'Piece',
+    customManualUnit: ''
   };
   let saveLockTimer = null;
 
@@ -83,11 +143,36 @@
     if (opts.item) {
       if (opts.item === 'Urea' || opts.item === 'DAP') {
         formState.khadItem = opts.item;
+        formState.khadUnit = 'Bags';
+        formState.khadManualUnit = '';
+      } else if (opts.item === 'Diesel') {
+        formState.dieselName = 'Diesel';
+        formState.dieselUnit = 'Liter';
+        formState.dieselManualUnit = '';
       } else if (KK.store.state.store[opts.item]) {
         const sItem = KK.store.state.store[opts.item];
-        formState.seedItemKey = opts.item;
-        formState.seedName = sItem.name;
-        formState.seedUnit = sItem.unit || 'kg';
+        const norm = normalizeGodamUnit(sItem.unit);
+        if (sItem.kind === 'custom') {
+          if (sItem.customCategory === 'Dawai / Spray') {
+            formState.cat = 'Dawai';
+            formState.dawaiName = sItem.name;
+            formState.dawaiUnit = norm.selectVal;
+            formState.dawaiManualUnit = norm.manualVal;
+          } else {
+            const matchedCustom = KK.store
+              .getCustomGodamCategories()
+              .find((c) => c.label === sItem.customCategory);
+            if (matchedCustom) formState.cat = matchedCustom.id;
+            formState.customItemName = sItem.name;
+            formState.customItemUnit = norm.selectVal;
+            formState.customManualUnit = norm.manualVal;
+          }
+        } else {
+          formState.seedItemKey = opts.item;
+          formState.seedName = sItem.name;
+          formState.seedUnit = norm.selectVal;
+          formState.seedManualUnit = norm.manualVal;
+        }
       }
     }
     if (opts.cropId) {
@@ -111,437 +196,207 @@
         ? crops[0].id
         : '__GENERAL__';
 
-    const isStorePurchase =
-      (formState.cat === 'Seed' && formState.seedMode === 'buy_seed') ||
-      (formState.cat === 'Urea/Khad' && formState.khadMode === 'buy') ||
-      (formState.cat === 'Diesel/Machinery' && formState.machineryMode === 'buy_diesel');
+    const customCats = store.getCustomGodamCategories();
+    const selectedCustomCat = customCats.find((c) => c.id === formState.cat) || null;
+    const isAddOther = formState.cat === '__OTHER_ADD__';
+    const isCustomCat = Boolean(selectedCustomCat) || isAddOther;
 
-    const catButtonsHtml = KK.EXPENSE_CATEGORIES.map((c) => {
+    const allowedGodamCats = ['Seed', 'Urea/Khad', 'Diesel/Machinery', 'Dawai'];
+    if (!isCustomCat && !allowedGodamCats.includes(formState.cat)) {
+      formState.cat = 'Seed';
+    }
+    const godamCategories = KK.EXPENSE_CATEGORIES.filter((c) => allowedGodamCats.includes(c.id));
+
+    const catIconMap = {
+      Seed: 'sprout',
+      'Urea/Khad': 'layers',
+      'Diesel/Machinery': 'tractor',
+      Dawai: 'droplet'
+    };
+
+    const builtInCatButtonsHtml = godamCategories.map((c) => {
       const active = formState.cat === c.id;
+      const svg = ui.svgIcon ? ui.svgIcon(catIconMap[c.id] || 'layers', 16) : '';
       return `
         <button type="button" onclick="KisanKhata.tabs.godam.setKharchaCat('${c.id}')"
-          class="p-3 rounded-xl border-2 flex flex-col items-center gap-1 transition active:scale-95 ${
-            active
-              ? 'border-rose-600 bg-rose-50 text-rose-950 shadow-xs'
-              : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800'
-          }">
-          <span class="text-2xl">${c.icon}</span>
-          <span class="text-sm font-extrabold">${c.label}</span>
+          class="kk-godam-cat-btn ${active ? 'is-active' : ''}">
+          ${svg}
+          <span class="truncate">${c.label}</span>
         </button>
       `;
     }).join('');
 
+    const customCatButtonsHtml = customCats
+      .map((c) => {
+        const active = formState.cat === c.id;
+        const svg = ui.svgIcon ? ui.svgIcon('layers', 16) : '';
+        return `
+          <button type="button" onclick="KisanKhata.tabs.godam.setKharchaCat('${ui.escapeHtml(c.id)}')"
+            class="kk-godam-cat-btn ${active ? 'is-active' : ''}">
+            ${svg}
+            <span class="truncate">${ui.escapeHtml(c.label)}</span>
+          </button>
+        `;
+      })
+      .join('');
+
+    const addCatBtnHtml = `
+      <button type="button" onclick="KisanKhata.tabs.godam.setKharchaCat('__OTHER_ADD__')" class="kk-godam-add-btn ${isAddOther ? 'is-active' : ''}">
+        ${ui.svgIcon ? ui.svgIcon('plus', 15, 2.5) : '+'}
+        <span>Add</span>
+      </button>
+    `;
+
+    const catButtonsHtml = `${builtInCatButtonsHtml}${customCatButtonsHtml}${addCatBtnHtml}`;
+
     const rst = Boolean(formState.resetAfterSave);
-    if (formState.cat === 'Seed') {
-      formState.splitByBigha = false;
-    }
-    const seedItems = store.getStoreTotals().seedItems;
-    if (
-      formState.cat === 'Seed' &&
-      formState.seedMode === 'use_seed' &&
-      seedItems.length > 0 &&
-      !seedItems.some((s) => s.key === formState.seedItemKey)
-    ) {
-      formState.seedItemKey = seedItems[0].key;
-    }
-    const selectedSeed =
-      formState.cat === 'Seed'
-        ? seedItems.find((s) => s.key === formState.seedItemKey) || seedItems[0] || null
-        : null;
+
+    const renderUnitControlHtml = (selectedUnit, manualVal) => `
+      <div>
+        <label for="entryGodamUnit" class="kk-label">Unit</label>
+        <select id="entryGodamUnit" onchange="KisanKhata.tabs.godam.onGodamUnitChange(this.value)" class="kk-select">
+          ${GODAM_UNIT_OPTIONS.map(
+            (u) =>
+              `<option value="${u.value}" ${selectedUnit === u.value ? 'selected' : ''}>${ui.escapeHtml(u.label)}</option>`
+          ).join('')}
+        </select>
+        ${
+          selectedUnit === '__OTHER__'
+            ? `<input type="text" id="entryGodamManualUnit" value="${ui.escapeHtml(manualVal)}" placeholder="e.g., Box, Feet, Bundle" oninput="KisanKhata.tabs.godam.onManualUnitInput(this.value)" class="kk-input mt-1.5" />`
+            : ''
+        }
+      </div>
+    `;
 
     let smartFlowHtml = '';
-    if (formState.cat === 'Seed') {
+    if (isCustomCat) {
+      const fallbackLabel = selectedCustomCat ? selectedCustomCat.label : '';
+      const curName = rst ? fallbackLabel : formState.customItemName || fallbackLabel;
       smartFlowHtml = `
-        <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
-          <div class="kk-segmented grid-cols-3">
-            <button type="button" onclick="KisanKhata.tabs.godam.setSeedMode('buy_seed')" class="kk-seg-btn py-2.5 text-sm ${formState.seedMode === 'buy_seed' ? 'is-active' : ''}">
-              🛒 Beej Khareedein
-            </button>
-            <button type="button" onclick="KisanKhata.tabs.godam.setSeedMode('use_seed')" class="kk-seg-btn py-2.5 text-sm ${formState.seedMode === 'use_seed' ? 'is-active' : ''}">
-              🌾 Godam Se Beej
-            </button>
-            <button type="button" onclick="KisanKhata.tabs.godam.setSeedMode('direct')" class="kk-seg-btn py-2.5 text-sm ${formState.seedMode === 'direct' ? 'is-active' : ''}">
-              💸 Seedha Nagad
-            </button>
+        <div class="kk-godam-form-box">
+          <div class="kk-godam-form-4col">
+            <div>
+              <label for="entryCustomItemName" class="kk-label">Name</label>
+              <input type="text" id="entryCustomItemName" value="${ui.escapeHtml(curName)}" placeholder="${selectedCustomCat ? `e.g., ${ui.escapeHtml(selectedCustomCat.label)}` : 'e.g., Pipe, Spray Machine'}" oninput="KisanKhata.tabs.godam.setCustomItemName(this.value)" class="kk-input" />
+            </div>
+            ${renderUnitControlHtml(formState.customItemUnit, formState.customManualUnit)}
+            <div>
+              <label id="entryGodamQtyLabel" for="entryCustomQty" class="kk-label">Quantity</label>
+              <input type="number" id="entryCustomQty" step="0.5" min="0.5" value="" placeholder="e.g., 2" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
+            <div>
+              <label id="entryGodamRateLabel" for="entryCustomRate" class="kk-label">Rate (₹)</label>
+              <input type="number" id="entryCustomRate" min="1" value="" placeholder="e.g., 500" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
           </div>
-          ${
-            formState.seedMode === 'buy_seed'
-              ? `<div class="space-y-3">
-                  <div class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="KisanKhata.tabs.godam.fillSeedSuggestion('Garlic Seed','kg')" class="kk-btn kk-btn-sm bg-white border-emerald-200 text-emerald-900">🧄 Garlic Seed (kg)</button>
-                    <button type="button" onclick="KisanKhata.tabs.godam.fillSeedSuggestion('Wheat Seed','kg')" class="kk-btn kk-btn-sm bg-white border-emerald-200 text-emerald-900">🌾 Wheat Seed (kg)</button>
-                    <button type="button" onclick="KisanKhata.tabs.godam.fillSeedSuggestion('Soybean Seed','bags')" class="kk-btn kk-btn-sm bg-white border-emerald-200 text-emerald-900">🌱 Soybean Seed (bags)</button>
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="kk-label">Seed Name (Beej Ka Naam)</label>
-                      <input type="text" id="entrySeedName" value="${rst ? '' : ui.escapeHtml(formState.seedName)}" placeholder="e.g., Garlic Seed" oninput="KisanKhata.tabs.godam.setSeedName(this.value)" class="kk-input" />
-                    </div>
-                    <div>
-                      <label class="kk-label">Unit</label>
-                      <select id="entrySeedUnit" onchange="KisanKhata.tabs.godam.setSeedUnit(this.value)" class="kk-select">
-                        <option value="kg" ${formState.seedUnit === 'kg' ? 'selected' : ''}>Kg</option>
-                        <option value="bags" ${formState.seedUnit === 'bags' ? 'selected' : ''}>Bags (Bori)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label class="kk-label">Quantity (${ui.escapeHtml(formState.seedUnit)})</label>
-                      <input type="number" id="entrySeedBuyQty" step="0.5" min="0.5" value="" placeholder="e.g., 50" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                    </div>
-                    <div>
-                      <label class="kk-label">Rate (₹ / ${ui.escapeHtml(formState.seedUnit)})</label>
-                      <input type="number" id="entrySeedBuyRate" min="1" value="" placeholder="e.g., 120" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                    </div>
-                  </div>
-                  <p class="kk-text-13 text-emerald-900 font-medium">Godam mein Beej stock jud jayega aur baki stock dikhega.</p>
-                </div>`
-              : formState.seedMode === 'use_seed'
-              ? seedItems.length === 0
-                ? `<div class="bg-white border border-emerald-200 rounded-xl p-3 text-sm text-slate-800 flex items-center justify-between gap-2 flex-wrap">
-                    <span>Godam mein abhi koi Beej nahi hai. Pehle Beej khareedein ya Seedha Nagad chunein.</span>
-                    <button type="button" onclick="KisanKhata.tabs.godam.setSeedMode('buy_seed')" class="kk-btn kk-btn-sm kk-btn-primary shrink-0">+ Beej Khareedein</button>
-                  </div>`
-                : `<div class="space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label class="kk-label">Godam Se Beej Chunein</label>
-                        <select id="entrySeedItemSelect" onchange="KisanKhata.tabs.godam.onSeedItemChange(this.value)" class="kk-select">
-                          ${seedItems
-                            .map(
-                              (s) =>
-                                `<option value="${s.key}" ${selectedSeed && s.key === selectedSeed.key ? 'selected' : ''}>${ui.escapeHtml(s.name)} (${s.qty} ${ui.escapeHtml(s.unit)})</option>`
-                            )
-                            .join('')}
-                        </select>
-                      </div>
-                      <div>
-                        <label class="kk-label">Kitna Beej Lagaya (${selectedSeed ? ui.escapeHtml(selectedSeed.unit) : 'kg'})</label>
-                        <input type="number" id="entrySeedUseQty" step="0.5" min="0.5" max="${selectedSeed ? selectedSeed.qty : 0}" value="" required placeholder="Total balance: ${selectedSeed ? `${selectedSeed.qty} ${ui.escapeHtml(selectedSeed.unit)}` : '0 kg'}" oninput="KisanKhata.tabs.godam.onGodamQtyInput(this)" onchange="KisanKhata.tabs.godam.onGodamQtyInput(this)" class="kk-input" />
-                      </div>
-                    </div>
-                  </div>`
-              : `<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label class="kk-label">Kul Beej Kharcha (₹) — Chahe To Likhein</label>
-                    <input type="number" id="entryDirectAmt" min="0" value="" placeholder="e.g., 2500 (Ghar ka Beej ho to 0)" oninput="KisanKhata.tabs.godam.syncSeedAmountFromMain(this.value)" class="kk-input text-base font-extrabold" />
-                    <p class="kk-text-13 text-emerald-900 mt-1 font-medium">Ghar ka beej ho to khali ya 0 chhodein.</p>
-                  </div>
-                  <div>
-                    <label class="kk-label">Matra (Chahe To Likhein)</label>
-                    <input type="text" id="entryDirectQty" value="" placeholder="e.g., 15 kg" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                    <p class="kk-text-13 text-slate-700 mt-1 font-medium">Matra aur ikai (kg / bori)</p>
-                  </div>
-                  <div>
-                    <label class="kk-label">Beej Kism / Note (Chahe To Likhein)</label>
-                    <input type="text" id="entryDirectNote" value="" placeholder="e.g., Riyawan Silver / Ghar ka Beej" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  </div>
-                </div>`
-          }
+        </div>
+      `;
+    } else if (formState.cat === 'Seed') {
+      smartFlowHtml = `
+        <div class="kk-godam-form-box">
+          <div class="kk-godam-form-4col">
+            <div>
+              <label for="entrySeedName" class="kk-label">Name</label>
+              <input type="text" id="entrySeedName" value="${rst ? '' : ui.escapeHtml(formState.seedName)}" placeholder="e.g., Pipe, Garlic Seed, Urea" oninput="KisanKhata.tabs.godam.setSeedName(this.value)" class="kk-input" />
+            </div>
+            ${renderUnitControlHtml(formState.seedUnit, formState.seedManualUnit)}
+            <div>
+              <label id="entryGodamQtyLabel" for="entrySeedBuyQty" class="kk-label">Quantity</label>
+              <input type="number" id="entrySeedBuyQty" step="0.5" min="0.5" value="" placeholder="e.g., 50" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
+            <div>
+              <label id="entryGodamRateLabel" for="entrySeedBuyRate" class="kk-label">Rate (₹)</label>
+              <input type="number" id="entrySeedBuyRate" min="1" value="" placeholder="e.g., 120" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
+          </div>
         </div>
       `;
     } else if (formState.cat === 'Urea/Khad') {
-      const sItem = store.state.store[formState.khadItem] || store.state.store.Urea;
       smartFlowHtml = `
-        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3">
-          <div class="kk-segmented grid-cols-2">
-            <button type="button" onclick="KisanKhata.tabs.godam.setKhadMode('buy')" class="kk-seg-btn py-2.5 text-sm ${formState.khadMode === 'buy' ? 'is-active' : ''}">
-              🛒 Naya Khareeda (Godam)
-            </button>
-            <button type="button" onclick="KisanKhata.tabs.godam.setKhadMode('use')" class="kk-seg-btn py-2.5 text-sm ${formState.khadMode === 'use' ? 'is-active' : ''}">
-              🌾 Stock Se Lagaya
-            </button>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="kk-godam-form-box">
+          <div class="kk-godam-form-4col">
             <div>
-              <label class="kk-label">Khad Type</label>
+              <label for="entryKhadItem" class="kk-label">Name</label>
               <select id="entryKhadItem" onchange="KisanKhata.tabs.godam.onKhadItemChange(this.value)" class="kk-select">
-                <option value="Urea" ${formState.khadItem === 'Urea' ? 'selected' : ''}>Urea (Bori)</option>
-                <option value="DAP" ${formState.khadItem === 'DAP' ? 'selected' : ''}>DAP (Bori)</option>
+                <option value="Urea" ${formState.khadItem === 'Urea' ? 'selected' : ''}>Urea</option>
+                <option value="DAP" ${formState.khadItem === 'DAP' ? 'selected' : ''}>DAP</option>
               </select>
             </div>
+            ${renderUnitControlHtml(formState.khadUnit, formState.khadManualUnit)}
             <div>
-              <label class="kk-label">Quantity (Bags)</label>
-              <input type="number" id="entryKhadQty" step="0.5" min="1" ${formState.khadMode === 'use' ? `max="${sItem.qty}"` : ''} value="" required placeholder="${formState.khadMode === 'use' ? `Total balance: ${sItem.qty} Bags` : 'e.g., 2'}" oninput="KisanKhata.tabs.godam.onGodamQtyInput(this)" onchange="KisanKhata.tabs.godam.onGodamQtyInput(this)" class="kk-input" />
+              <label id="entryGodamQtyLabel" for="entryKhadQty" class="kk-label">Quantity</label>
+              <input type="number" id="entryKhadQty" step="0.5" min="0.5" value="" placeholder="e.g., 2" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
+            <div>
+              <label id="entryGodamRateLabel" for="entryKhadRate" class="kk-label">Rate (₹)</label>
+              <input type="number" id="entryKhadRate" min="1" value="${rst ? '' : (formState.khadItem === 'DAP' ? 1350 : 270)}" placeholder="e.g., ${formState.khadItem === 'DAP' ? 1350 : 270}" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
             </div>
           </div>
-          ${
-            formState.khadMode === 'buy'
-              ? `<div>
-                  <label class="kk-label">Ek Bori Ka Rate (₹)</label>
-                  <input type="number" id="entryKhadRate" min="1" value="${rst ? '' : (formState.khadItem === 'DAP' ? 1350 : 270)}" placeholder="e.g., ${formState.khadItem === 'DAP' ? 1350 : 270}" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  <p class="kk-text-13 text-amber-900 mt-1 font-medium">Godam mein bori aur ausat rate jud jayega.</p>
-                </div>`
-              : ''
-          }
         </div>
       `;
     } else if (formState.cat === 'Diesel/Machinery') {
-      const diesel = store.state.store.Diesel;
       smartFlowHtml = `
-        <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 space-y-3">
-          <div class="kk-segmented grid-cols-3">
-            <button type="button" onclick="KisanKhata.tabs.godam.setMachineryMode('own_tractor')" class="kk-seg-btn py-2.5 text-sm ${formState.machineryMode === 'own_tractor' ? 'is-active' : ''}">
-              🚜 Apna Tractor
-            </button>
-            <button type="button" onclick="KisanKhata.tabs.godam.setMachineryMode('rented')" class="kk-seg-btn py-2.5 text-sm ${formState.machineryMode === 'rented' ? 'is-active' : ''}">
-              🤝 Kiraye Ka
-            </button>
-            <button type="button" onclick="KisanKhata.tabs.godam.setMachineryMode('buy_diesel')" class="kk-seg-btn py-2.5 text-sm ${formState.machineryMode === 'buy_diesel' ? 'is-active' : ''}">
-              ⛽ Diesel Khareedein
-            </button>
+        <div class="kk-godam-form-box">
+          <div class="kk-godam-form-4col">
+            <div>
+              <label for="entryDieselBuyName" class="kk-label">Name</label>
+              <input type="text" id="entryDieselBuyName" value="${ui.escapeHtml(formState.dieselName || 'Diesel')}" placeholder="e.g., Diesel, Rotavator" oninput="KisanKhata.tabs.godam.setDieselName(this.value)" class="kk-input" />
+            </div>
+            ${renderUnitControlHtml(formState.dieselUnit, formState.dieselManualUnit)}
+            <div>
+              <label id="entryGodamQtyLabel" for="entryDieselBuyLiters" class="kk-label">Quantity</label>
+              <input type="number" id="entryDieselBuyLiters" step="0.5" min="0.5" value="" placeholder="e.g., 20" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
+            <div>
+              <label id="entryGodamRateLabel" for="entryDieselBuyRate" class="kk-label">Rate (₹)</label>
+              <input type="number" id="entryDieselBuyRate" step="0.5" min="1" value="${rst ? '' : '92'}" placeholder="e.g., 92" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
           </div>
-          ${
-            formState.machineryMode === 'own_tractor'
-              ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label class="kk-label">Diesel Used (Liters)</label>
-                    <input type="number" id="entryMachLiters" step="0.5" min="1" max="${diesel.qty}" value="" required placeholder="Total balance: ${diesel.qty} Liters" oninput="KisanKhata.tabs.godam.onGodamQtyInput(this)" onchange="KisanKhata.tabs.godam.onGodamQtyInput(this)" class="kk-input" />
-                  </div>
-                  <div>
-                    <label class="kk-label">Work Note (Optional)</label>
-                    <input type="text" id="entryMachNote" value="" placeholder="e.g., Rotavator / Hakai" class="kk-input" />
-                  </div>
-                </div>`
-              : formState.machineryMode === 'rented'
-              ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label class="kk-label">Hours / Bigha</label>
-                    <input type="number" id="entryRentUnits" step="0.5" min="0.5" value="${rst ? '' : '3'}" placeholder="e.g., 3" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  </div>
-                  <div>
-                    <label class="kk-label">Rate (₹ / Hr or Bigha)</label>
-                    <input type="number" id="entryRentRate" min="1" value="${rst ? '' : '800'}" placeholder="e.g., 800" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  </div>
-                  <div>
-                    <label class="kk-label">Payment Status</label>
-                    <select id="entryRentStatus" class="kk-select">
-                      <option value="Paid">✅ Paid Now (Nagad)</option>
-                      <option value="Udhaar">⏳ Pending Udhaar (Baaki)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="kk-label">Tractor Malik / Vendor</label>
-                    <input type="text" id="entryRentVendor" value="" placeholder="e.g., Suresh Patel" class="kk-input" />
-                  </div>
-                </div>`
-              : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label class="kk-label">Diesel Liters</label>
-                    <input type="number" id="entryDieselBuyLiters" step="1" min="1" value="${rst ? '' : '20'}" placeholder="e.g., 20" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  </div>
-                  <div>
-                    <label class="kk-label">Rate (₹ / Liter)</label>
-                    <input type="number" id="entryDieselBuyRate" step="0.5" min="1" value="${rst ? '' : '92'}" placeholder="e.g., 92" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  </div>
-                </div>`
-          }
-        </div>
-      `;
-    } else if (formState.cat === 'Mazdoor') {
-      smartFlowHtml = `
-        <div class="bg-purple-50/70 border border-purple-200 rounded-2xl p-4 space-y-3">
-          <div class="kk-segmented grid-cols-2">
-            <button type="button" onclick="KisanKhata.tabs.godam.setMazdoorMode('daily')" class="kk-seg-btn py-2.5 text-sm ${formState.mazdoorMode === 'daily' ? 'is-active' : ''}">
-              👷 Rozana (Mazdoor × Din)
-            </button>
-            <button type="button" onclick="KisanKhata.tabs.godam.setMazdoorMode('theka')" class="kk-seg-btn py-2.5 text-sm ${formState.mazdoorMode === 'theka' ? 'is-active' : ''}">
-              📋 Theka (Contract)
-            </button>
-          </div>
-          ${
-            formState.mazdoorMode === 'daily'
-              ? `<div class="grid grid-cols-3 gap-2.5">
-                  <div>
-                    <label class="kk-label">Mazdoor (Qty)</label>
-                    <input type="number" id="entryMazWorkers" min="1" value="${rst ? '' : '4'}" placeholder="e.g., 4" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  </div>
-                  <div>
-                    <label class="kk-label">Din (Days)</label>
-                    <input type="number" id="entryMazDays" step="0.5" min="0.5" value="${rst ? '' : '2'}" placeholder="e.g., 2" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  </div>
-                  <div>
-                    <label class="kk-label">Rozana (₹)</label>
-                    <input type="number" id="entryMazRate" min="50" value="${rst ? '' : '350'}" placeholder="e.g., 350" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                  </div>
-                </div>`
-              : `<div class="space-y-2.5">
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="kk-label">Total Theka (₹)</label>
-                      <input type="number" id="entryMazThekaTotal" min="1" value="${rst ? '' : '6000'}" placeholder="e.g., 6000" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                    </div>
-                    <div>
-                      <label class="kk-label">Advance / Peshgi (₹)</label>
-                      <input type="number" id="entryMazPeshgi" min="0" value="${rst ? '' : '2000'}" placeholder="e.g., 2000" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
-                    </div>
-                  </div>
-                  <div class="flex justify-between items-center bg-white px-3 py-2 rounded-xl border border-purple-200 text-xs">
-                    <span class="font-bold text-slate-600">Baaki Theka Balance:</span>
-                    <span id="entryMazBalance" class="font-extrabold text-purple-800">₹4,000</span>
-                  </div>
-                </div>`
-          }
         </div>
       `;
     } else {
       smartFlowHtml = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="kk-label">Total Amount (₹)</label>
-            <input type="number" id="entryDirectAmt" min="1" placeholder="e.g., 2500" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input text-base font-extrabold" />
-          </div>
-          <div>
-            <label class="kk-label">Details / Note (Optional)</label>
-            <input type="text" id="entryDirectNote" placeholder="e.g., Nindaai / Spray / Motor bill" class="kk-input" />
+        <div class="kk-godam-form-box">
+          <div class="kk-godam-form-4col">
+            <div>
+              <label for="entryDawaiName" class="kk-label">Name</label>
+              <input type="text" id="entryDawaiName" value="${rst ? '' : ui.escapeHtml(formState.dawaiName)}" placeholder="e.g., Spray / Roundup" oninput="KisanKhata.tabs.godam.setDawaiName(this.value)" class="kk-input" />
+            </div>
+            ${renderUnitControlHtml(formState.dawaiUnit, formState.dawaiManualUnit)}
+            <div>
+              <label id="entryGodamQtyLabel" for="entryDawaiQty" class="kk-label">Quantity</label>
+              <input type="number" id="entryDawaiQty" step="0.5" min="0.5" value="" placeholder="e.g., 100" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
+            <div>
+              <label id="entryGodamRateLabel" for="entryDawaiRate" class="kk-label">Rate (₹)</label>
+              <input type="number" id="entryDawaiRate" min="1" value="" placeholder="e.g., 450" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input" />
+            </div>
           </div>
         </div>
       `;
     }
-
-    const isSeedDirect = formState.cat === 'Seed' && formState.seedMode === 'direct';
-    const isSeedUse = formState.cat === 'Seed' && formState.seedMode === 'use_seed';
-    const supportsInlineNewCrop = isSeedDirect || (isSeedUse && seedItems.length > 0);
-    if (!supportsInlineNewCrop && formState.kharchaCropChoice === '__NEW__') {
-      formState.kharchaCropChoice = '';
-    }
-
-    const matchedSeedCrop =
-      isSeedUse && selectedSeed ? findMatchingCropForSeed(selectedSeed.name, crops) : null;
-    const autoSeedCropSuggestion =
-      isSeedUse && selectedSeed && !matchedSeedCrop ? cleanSeedToCropName(selectedSeed.name) : '';
-
-    const selectedCropVal = supportsInlineNewCrop
-      ? formState.kharchaCropChoice === '__NEW__'
-        ? '__NEW__'
-        : formState.kharchaCropChoice && crops.some((c) => c.id === formState.kharchaCropChoice)
-        ? formState.kharchaCropChoice
-        : isSeedUse
-        ? matchedSeedCrop
-          ? matchedSeedCrop.id
-          : '__NEW__'
-        : crops.length === 0
-        ? '__NEW__'
-        : defaultCropId
-      : defaultCropId;
-
-    const isNewCropSelected = supportsInlineNewCrop && selectedCropVal === '__NEW__';
-    const showSplitBigha = formState.cat !== 'Seed' && !isNewCropSelected && crops.length > 0;
-    const landInfo = store.getLandStats(season);
-    const totalBigha = landInfo.totalBigha;
-    const availBigha = landInfo.availableBigha;
-    const prefilledInlineCropName =
-      !rst && isNewCropSelected && isSeedUse && autoSeedCropSuggestion
-        ? autoSeedCropSuggestion
-        : '';
-
-    const fieldAllocHtml = isStorePurchase
-      ? ''
-      : `
-        <div class="space-y-3 pt-3 border-t border-slate-200">
-          <div>
-            <label class="kk-label">Kaunsi Fasal? (Target Crop)</label>
-            <select id="entryKharchaCrop" ${showSplitBigha && formState.splitByBigha ? 'disabled' : ''} onchange="KisanKhata.tabs.godam.onKharchaCropChange(this.value)" class="kk-select">
-              ${crops
-                .map(
-                  (c) =>
-                    `<option value="${c.id}" ${c.id === selectedCropVal ? 'selected' : ''}>${c.icon} ${ui.escapeHtml(c.name)} (${ui.escapeHtml(c.hindiName)}) — ${c.bigha} Bigha</option>`
-                )
-                .join('')}
-              <option value="__GENERAL__" ${selectedCropVal === '__GENERAL__' ? 'selected' : ''}>General / Aam Kharcha (Poora Khet)</option>
-              ${
-                supportsInlineNewCrop
-                  ? `<option value="__NEW__" ${selectedCropVal === '__NEW__' ? 'selected' : ''}>+ Nayi Fasal Add Karein</option>`
-                  : ''
-              }
-            </select>
-            ${
-              crops.length === 0 && !isNewCropSelected
-                ? `<p class="kk-text-13 text-slate-700 mt-1.5 font-medium">Chalu fasal nahi hone par <strong>General / Aam Kharcha</strong> chunein, ya <button type="button" onclick="KisanKhata.modals.openAddCrop()" class="underline font-bold text-kisan-800">+ Nayi Fasal Jodein</button>.</p>`
-                : ''
-            }
-            ${
-              isSeedUse && autoSeedCropSuggestion && isNewCropSelected
-                ? `<p class="kk-text-13 text-emerald-900 mt-1 font-semibold">Nayi fasal: <strong>${ui.escapeHtml(selectedSeed.name)}</strong> — niche Bigha likhein.</p>`
-                : ''
-            }
-          </div>
-
-          <div id="entryNewCropInlineBox" class="${isNewCropSelected ? '' : 'hidden'} bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-sm font-extrabold text-emerald-950">🌱 Nayi Fasal (${ui.escapeHtml(season)})</span>
-              <span class="kk-text-13 font-bold text-emerald-900">Khali Zameen: ${availBigha} Bigha (Total: ${totalBigha} Bigha)</span>
-            </div>
-            ${
-              totalBigha === 0 || availBigha < 0.5
-                ? `<div class="bg-amber-50 border border-amber-300 rounded-xl p-3 flex items-center justify-between gap-2 flex-wrap">
-                    <span class="kk-text-13 font-bold text-amber-950">${
-                      totalBigha === 0
-                        ? 'Abhi Total Zameen 0 Bigha hai. Nayi fasal ke liye pehle Total Bigha set karein.'
-                        : `Khali zameen nahi bachi hai (${availBigha} / ${totalBigha} Bigha). Pehle Total Bigha badhayein.`
-                    }</span>
-                    <button type="button" onclick="KisanKhata.modals.openFarmSetup()" class="kk-btn kk-btn-sm kk-btn-amber shrink-0">Total Bigha Set Karein</button>
-                  </div>`
-                : ''
-            }
-            <div class="grid grid-cols-1 ${isSeedDirect ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3">
-              <div>
-                <label class="kk-label">Fasal Ka Naam *</label>
-                <input type="text" id="entryNewCropName" value="${ui.escapeHtml(prefilledInlineCropName)}" placeholder="${isSeedUse ? 'e.g., Kabuli Chana' : 'e.g., Moong'}" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input bg-white" />
-              </div>
-              <div>
-                <label class="kk-label">Kitna Bigha *</label>
-                <input type="number" id="entryNewCropBigha" step="0.5" min="0.5" value="" placeholder="${isSeedUse ? 'e.g., 3' : 'e.g., 2'}" oninput="KisanKhata.tabs.godam.recalcKharcha()" class="kk-input bg-white" />
-              </div>
-              <div class="${isSeedDirect ? '' : 'hidden'}">
-                <label class="kk-label">Beej Kharcha (₹) — Chahe To</label>
-                <input type="number" id="entryNewCropSeedAmt" min="0" value="" placeholder="0 (Ghar ka Beej) ya 2500" oninput="KisanKhata.tabs.godam.syncSeedAmountFromInline(this.value)" class="kk-input bg-white font-extrabold" />
-              </div>
-            </div>
-            <p class="kk-text-13 text-emerald-900 font-medium">${
-              isSeedUse
-                ? 'Save karne par Godam se Beej ghat jayega aur fasal ke kharche mein judega.'
-                : 'Agar ghar ka beej hai to khali ya 0 chhodein; bahar se kharida ho to rakam likhein.'
-            }</p>
-          </div>
-
-          <div id="entrySplitBighaWrap" class="${showSplitBigha ? '' : 'hidden'} space-y-3">
-            <label class="flex items-start gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 cursor-pointer min-h-[44px]">
-              <input type="checkbox" id="entrySplitBigha" ${formState.splitByBigha ? 'checked' : ''} onchange="KisanKhata.tabs.godam.toggleSplit(this.checked)" class="mt-0.5 w-5 h-5 accent-kisan-600 shrink-0" />
-              <div class="text-sm">
-                <span class="font-extrabold text-slate-900 block">Bigha ke hisaab se baantein</span>
-                <span class="kk-text-13 text-slate-700">Sabhi chalu fasalon mein barabar batwara</span>
-              </div>
-            </label>
-            <div id="entrySplitPreview" class="${formState.splitByBigha ? '' : 'hidden'} bg-kisan-50 border border-kisan-200 rounded-xl p-3 text-sm space-y-1"></div>
-          </div>
-        </div>
-      `;
 
     return `
-      <form onsubmit="KisanKhata.tabs.godam.submitKharcha(event)" class="kk-card p-4 sm:p-5 space-y-4">
-        <div id="entrySavedBanner" class="${formState.savedBannerMsg ? '' : 'hidden'} p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-extrabold flex items-center justify-between gap-2 flex-wrap">
+      <form onsubmit="KisanKhata.tabs.godam.submitKharcha(event)" class="kk-godam-card">
+        <div id="entrySavedBanner" class="${formState.savedBannerMsg ? '' : 'hidden'} p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-extrabold flex items-center justify-between gap-2 flex-wrap">
           <span>${ui.escapeHtml(formState.savedBannerMsg)}</span>
-          <button type="button" onclick="KisanKhata.actions.switchTab('hisaab')" class="underline text-kisan-800 hover:text-kisan-950 whitespace-nowrap py-1">Hisaab →</button>
+          <button type="button" onclick="KisanKhata.actions.switchTab('hisaab')" class="underline text-kisan-800 hover:text-kisan-950 whitespace-nowrap py-0.5">Hisaab →</button>
         </div>
         <div>
           <label class="kk-label">1. Kharcha / Store Chunein</label>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div class="kk-godam-cat-grid">
             ${catButtonsHtml}
           </div>
         </div>
 
         ${smartFlowHtml}
-        ${fieldAllocHtml}
 
-        <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <div class="kk-text-13 uppercase tracking-wider text-slate-200 font-bold">Kul Rakam</div>
-            <div id="entryKharchaPreviewSub" class="text-sm text-slate-200 mt-0.5">Fasal ka kharcha</div>
+        <div class="kk-godam-footer-bar">
+          <div class="text-base sm:text-lg font-extrabold text-slate-900 tabular-nums">
+            Total Cost: <span id="entryKharchaPreviewTotal" class="text-slate-900">₹0</span>
           </div>
-          <div id="entryKharchaPreviewTotal" class="text-2xl font-extrabold tabular-nums text-amber-300">₹0</div>
+          <button type="submit" id="entryKharchaSubmitBtn" ${formState.isSaving ? 'disabled' : ''} class="kk-godam-save-btn">${formState.isSaving ? 'Saved ✓' : 'Save Entry'}</button>
         </div>
-
-        <button type="submit" id="entryKharchaSubmitBtn" ${formState.isSaving ? 'disabled' : ''} class="kk-btn kk-btn-lg kk-btn-danger w-full disabled:opacity-50 disabled:cursor-not-allowed">${formState.isSaving ? 'Saved ✓' : 'Save Kharcha Entry ✓'}</button>
       </form>
     `;
   }
@@ -610,119 +465,49 @@
 
   function computeKharcha() {
     const { store } = KK;
+    const customCat = store.getCustomGodamCategories().find((c) => c.id === formState.cat);
+    if (customCat || formState.cat === '__OTHER_ADD__') {
+      const fallbackName = customCat ? customCat.label : 'Item';
+      const qty = parseFloat(document.getElementById('entryCustomQty')?.value) || 0;
+      const rate = parseFloat(document.getElementById('entryCustomRate')?.value) || 0;
+      const itemName = (document.getElementById('entryCustomItemName')?.value || fallbackName).trim();
+      return {
+        amount: qty * rate,
+        sub: `Adding ${qty} ${formState.customItemUnit} ${itemName} to Godam`
+      };
+    }
     if (formState.cat === 'Seed') {
-      if (formState.seedMode === 'buy_seed') {
-        const qty = parseFloat(document.getElementById('entrySeedBuyQty')?.value) || 0;
-        const rate = parseFloat(document.getElementById('entrySeedBuyRate')?.value) || 0;
-        const seedName = (document.getElementById('entrySeedName')?.value || formState.seedName || 'Seed').trim();
-        return {
-          amount: qty * rate,
-          sub: `Adding ${qty} ${formState.seedUnit} ${seedName} to Godam`
-        };
-      }
-      if (formState.seedMode === 'use_seed') {
-        const seedItems = store.getStoreTotals().seedItems;
-        const selectedSeed = seedItems.find((s) => s.key === formState.seedItemKey) || seedItems[0];
-        if (!selectedSeed) return { amount: 0, sub: 'No seed in Godam' };
-        const qty = parseFloat(document.getElementById('entrySeedUseQty')?.value) || 0;
-        return {
-          amount: qty * selectedSeed.avgCost,
-          sub: `Using ${qty} ${selectedSeed.unit} ${selectedSeed.name} from Godam`
-        };
-      }
-      const cropChoice = document.getElementById('entryKharchaCrop')?.value;
-      const mainRaw = document.getElementById('entryDirectAmt')?.value ?? '';
-      const inlineEl = document.getElementById('entryNewCropSeedAmt');
-      const inlineRaw = cropChoice === '__NEW__' && inlineEl ? inlineEl.value : '';
-      const chosenRaw = inlineRaw !== '' ? inlineRaw : mainRaw;
-      const amt = chosenRaw === '' ? 0 : Math.max(0, parseFloat(chosenRaw) || 0);
-      const cropLabel =
-        cropChoice === '__NEW__'
-          ? document.getElementById('entryNewCropName')?.value.trim() || 'New Crop'
-          : 'Seed';
-      const sub =
-        amt === 0
-          ? `Ghar ka Beej (₹0 cash spend)${cropChoice === '__NEW__' ? ` • Adding ${cropLabel}` : ''}`
-          : `Outside Seed Purchase${cropChoice === '__NEW__' ? ` • Adding ${cropLabel}` : ''}`;
-      return { amount: amt, sub };
+      const qty = parseFloat(document.getElementById('entrySeedBuyQty')?.value) || 0;
+      const rate = parseFloat(document.getElementById('entrySeedBuyRate')?.value) || 0;
+      const seedName = (document.getElementById('entrySeedName')?.value || formState.seedName || 'Seed').trim();
+      return {
+        amount: qty * rate,
+        sub: `Adding ${qty} ${formState.seedUnit} ${seedName} to Godam`
+      };
     }
 
     if (formState.cat === 'Urea/Khad') {
       const qty = parseFloat(document.getElementById('entryKhadQty')?.value) || 0;
-      const item = store.state.store[formState.khadItem];
-      if (formState.khadMode === 'buy') {
-        const rate = parseFloat(document.getElementById('entryKhadRate')?.value) || 0;
-        return { amount: qty * rate, sub: `Adding ${qty} Bags ${formState.khadItem} to Godam` };
-      }
-      return { amount: qty * item.avgCost, sub: `Using ${qty} Bags ${formState.khadItem} from Godam` };
+      const rate = parseFloat(document.getElementById('entryKhadRate')?.value) || 0;
+      return { amount: qty * rate, sub: `Adding ${qty} Bags ${formState.khadItem} to Godam` };
     }
 
     if (formState.cat === 'Diesel/Machinery') {
-      if (formState.machineryMode === 'own_tractor') {
-        const liters = parseFloat(document.getElementById('entryMachLiters')?.value) || 0;
-        return {
-          amount: liters * store.state.store.Diesel.avgCost,
-          sub: `Apna Tractor: ${liters}L Diesel from Store`
-        };
-      }
-      if (formState.machineryMode === 'rented') {
-        const u = parseFloat(document.getElementById('entryRentUnits')?.value) || 0;
-        const r = parseFloat(document.getElementById('entryRentRate')?.value) || 0;
-        return { amount: u * r, sub: `Kiraya: ${u} × ₹${r}` };
-      }
       const l = parseFloat(document.getElementById('entryDieselBuyLiters')?.value) || 0;
       const r = parseFloat(document.getElementById('entryDieselBuyRate')?.value) || 0;
       return { amount: l * r, sub: `Buying ${l}L Diesel to Store` };
     }
 
-    if (formState.cat === 'Mazdoor') {
-      if (formState.mazdoorMode === 'daily') {
-        const w = parseFloat(document.getElementById('entryMazWorkers')?.value) || 0;
-        const d = parseFloat(document.getElementById('entryMazDays')?.value) || 0;
-        const r = parseFloat(document.getElementById('entryMazRate')?.value) || 0;
-        return { amount: w * d * r, sub: `${w} Workers × ${d} Days × ₹${r}` };
-      }
-      const total = parseFloat(document.getElementById('entryMazThekaTotal')?.value) || 0;
-      const peshgi = parseFloat(document.getElementById('entryMazPeshgi')?.value) || 0;
-      const balEl = document.getElementById('entryMazBalance');
-      if (balEl) balEl.textContent = KK.ui.formatINR(Math.max(0, total - peshgi));
-      return { amount: total, sub: `Theka ₹${total} (Peshgi Paid: ₹${peshgi})` };
-    }
-
-    const amt = parseFloat(document.getElementById('entryDirectAmt')?.value) || 0;
-    return { amount: amt, sub: `${formState.cat} direct lagat` };
+    const dQty = parseFloat(document.getElementById('entryDawaiQty')?.value) || 0;
+    const dRate = parseFloat(document.getElementById('entryDawaiRate')?.value) || 0;
+    const dName = (document.getElementById('entryDawaiName')?.value || formState.dawaiName || 'Dawai').trim();
+    return {
+      amount: dQty * dRate,
+      sub: `Adding ${dQty} ${formState.dawaiUnit} ${dName} to Godam`
+    };
   }
 
   function getGodamStockCheck() {
-    const { store } = KK;
-    if (formState.cat === 'Seed' && formState.seedMode === 'use_seed') {
-      const seedItems = store.getStoreTotals().items.filter((i) => i.kind === 'seed');
-      const selectedSeed = seedItems.find((s) => s.key === formState.seedItemKey) || seedItems[0] || null;
-      return {
-        inputId: 'entrySeedUseQty',
-        availableStoreQty: selectedSeed ? Number(selectedSeed.qty) || 0 : 0,
-        unit: selectedSeed && selectedSeed.unit ? selectedSeed.unit : 'kg',
-        enteredQty: parseFloat(document.getElementById('entrySeedUseQty')?.value) || 0
-      };
-    }
-    if (formState.cat === 'Urea/Khad' && formState.khadMode === 'use') {
-      const sItem = store.state.store[formState.khadItem];
-      return {
-        inputId: 'entryKhadQty',
-        availableStoreQty: sItem ? Number(sItem.qty) || 0 : 0,
-        unit: 'Bags',
-        enteredQty: parseFloat(document.getElementById('entryKhadQty')?.value) || 0
-      };
-    }
-    if (formState.cat === 'Diesel/Machinery' && formState.machineryMode === 'own_tractor') {
-      const diesel = store.state.store.Diesel;
-      return {
-        inputId: 'entryMachLiters',
-        availableStoreQty: diesel ? Number(diesel.qty) || 0 : 0,
-        unit: 'Liters',
-        enteredQty: parseFloat(document.getElementById('entryMachLiters')?.value) || 0
-      };
-    }
     return null;
   }
 
@@ -749,12 +534,11 @@
       formState.isSaving = false;
       const curBtn = document.getElementById('entryKharchaSubmitBtn');
       if (curBtn) {
-        curBtn.textContent = 'Save Kharcha Entry ✓';
+        curBtn.textContent = 'Save Entry';
       }
       if (
         KK.store.state.activeTab === 'more' &&
-        (KK.store.state.moreSubTab || 'crops') === 'godam' &&
-        (KK.store.state.godamSubTab || 'inputs') === 'inputs'
+        (KK.store.state.moreSubTab || 'crops') === 'godam'
       ) {
         recalcKharcha();
       }
@@ -826,7 +610,7 @@
       submitBtn.disabled = Boolean(
         formState.isSaving || (!allowZeroSubmit && !(amount > 0))
       );
-      submitBtn.textContent = formState.isSaving ? 'Saved ✓' : 'Save Kharcha Entry ✓';
+      submitBtn.textContent = formState.isSaving ? 'Saved ✓' : 'Save Entry';
     }
 
     return { isStockError, isBlankSeedDirect, message };
@@ -849,9 +633,7 @@
     const { store, ui } = KK;
     const { amount, sub } = computeKharcha();
     const totalEl = document.getElementById('entryKharchaPreviewTotal');
-    const subEl = document.getElementById('entryKharchaPreviewSub');
     if (totalEl) totalEl.textContent = ui.formatINR(amount);
-    if (subEl) subEl.textContent = sub;
     syncGodamStockValidation(amount);
 
     const splitBox = document.getElementById('entrySplitPreview');
@@ -903,26 +685,68 @@
     const season = store.getActiveSeasonForWrite();
     const date = ui.getTodayFormatted();
 
-    const isStorePurchase =
-      (formState.cat === 'Seed' && formState.seedMode === 'buy_seed') ||
-      (formState.cat === 'Urea/Khad' && formState.khadMode === 'buy') ||
-      (formState.cat === 'Diesel/Machinery' && formState.machineryMode === 'buy_diesel');
+    const customCats = store.getCustomGodamCategories();
+    const selectedCustomCat = customCats.find((c) => c.id === formState.cat) || null;
+    const isAddOther = formState.cat === '__OTHER_ADD__';
+    const isCustomCat = Boolean(selectedCustomCat) || isAddOther;
 
-    if (isStorePurchase) {
-      const nowIso = new Date().toISOString();
-      let res;
+    const resolveActiveUnitForSubmit = () => {
+      if (isCustomCat) {
+        return resolveUnitDisplay(formState.customItemUnit, document.getElementById('entryGodamManualUnit')?.value ?? formState.customManualUnit);
+      }
       if (formState.cat === 'Seed') {
-        res = store.recordStorePurchase({
-          kind: 'seed',
-          itemName: document.getElementById('entrySeedName').value.trim(),
-          unit: document.getElementById('entrySeedUnit').value,
-          qty: parseFloat(document.getElementById('entrySeedBuyQty').value) || 0,
-          rate: parseFloat(document.getElementById('entrySeedBuyRate').value) || 0,
-          season,
-          date,
-          createdAt: nowIso
-        });
-      } else if (formState.cat === 'Urea/Khad') {
+        return resolveUnitDisplay(formState.seedUnit, document.getElementById('entryGodamManualUnit')?.value ?? formState.seedManualUnit);
+      }
+      if (formState.cat === 'Urea/Khad') {
+        return resolveUnitDisplay(formState.khadUnit, document.getElementById('entryGodamManualUnit')?.value ?? formState.khadManualUnit);
+      }
+      if (formState.cat === 'Diesel/Machinery') {
+        return resolveUnitDisplay(formState.dieselUnit, document.getElementById('entryGodamManualUnit')?.value ?? formState.dieselManualUnit);
+      }
+      return resolveUnitDisplay(formState.dawaiUnit, document.getElementById('entryGodamManualUnit')?.value ?? formState.dawaiManualUnit);
+    };
+
+    const unitResolved = resolveActiveUnitForSubmit();
+    if (!unitResolved.storageUnit) {
+      ui.showToast('Kripya manual unit likhein (e.g., Box, Feet).', 'error');
+      document.getElementById('entryGodamManualUnit')?.focus();
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    let res;
+    if (isCustomCat) {
+      const typedName = document.getElementById('entryCustomItemName')?.value.trim() || '';
+      const resolvedName = typedName || (selectedCustomCat ? selectedCustomCat.label : '');
+      if (!resolvedName) {
+        ui.showToast('Kripya item ka Name likhein.', 'error');
+        document.getElementById('entryCustomItemName')?.focus();
+        return;
+      }
+      res = store.recordStorePurchase({
+        kind: 'custom',
+        customCategory: selectedCustomCat ? selectedCustomCat.label : 'Other',
+        itemName: resolvedName,
+        unit: unitResolved.storageUnit,
+        qty: parseFloat(document.getElementById('entryCustomQty')?.value) || 0,
+        rate: parseFloat(document.getElementById('entryCustomRate')?.value) || 0,
+        season,
+        date,
+        createdAt: nowIso
+      });
+    } else if (formState.cat === 'Seed') {
+      res = store.recordStorePurchase({
+        kind: 'seed',
+        itemName: document.getElementById('entrySeedName').value.trim(),
+        unit: unitResolved.storageUnit,
+        qty: parseFloat(document.getElementById('entrySeedBuyQty').value) || 0,
+        rate: parseFloat(document.getElementById('entrySeedBuyRate').value) || 0,
+        season,
+        date,
+        createdAt: nowIso
+      });
+    } else if (formState.cat === 'Urea/Khad') {
+      if (unitResolved.storageUnit === 'Bags') {
         res = store.recordStorePurchase({
           itemKey: formState.khadItem,
           qty: parseFloat(document.getElementById('entryKhadQty').value) || 0,
@@ -933,6 +757,25 @@
         });
       } else {
         res = store.recordStorePurchase({
+          kind: 'custom',
+          customCategory: 'Urea / Khad',
+          itemName: `${formState.khadItem} (${unitResolved.storageUnit})`,
+          unit: unitResolved.storageUnit,
+          qty: parseFloat(document.getElementById('entryKhadQty').value) || 0,
+          rate: parseFloat(document.getElementById('entryKhadRate').value) || 0,
+          season,
+          date,
+          createdAt: nowIso
+        });
+      }
+    } else if (formState.cat === 'Diesel/Machinery') {
+      const dieselItemName =
+        document.getElementById('entryDieselBuyName')?.value.trim() || 'Diesel';
+      if (
+        dieselItemName.toLowerCase() === 'diesel' &&
+        unitResolved.storageUnit === 'Liter'
+      ) {
+        res = store.recordStorePurchase({
           itemKey: 'Diesel',
           qty: parseFloat(document.getElementById('entryDieselBuyLiters').value) || 0,
           rate: parseFloat(document.getElementById('entryDieselBuyRate').value) || 0,
@@ -940,117 +783,36 @@
           date,
           createdAt: nowIso
         });
-      }
-
-      if (!res.ok) return ui.showToast(res.error, 'error');
-      completeKharchaSave();
-      return;
-    }
-
-    let title = '';
-    let paymentStatus = 'Paid';
-    let storeDeduction = null;
-
-    if (formState.cat === 'Seed' && formState.seedMode === 'use_seed') {
-      const seedKey = document.getElementById('entrySeedItemSelect')?.value || formState.seedItemKey;
-      const seedItem = store.state.store[seedKey];
-      const qty = parseFloat(document.getElementById('entrySeedUseQty')?.value) || 0;
-      if (!seedItem) {
-        return ui.showToast('Please select a seed from Godam Store.', 'error');
-      }
-      storeDeduction = { itemKey: seedKey, qty };
-      title = `${seedItem.name} (${qty} ${seedItem.unit} from Godam)`;
-    } else if (formState.cat === 'Urea/Khad' && formState.khadMode === 'use') {
-      const qty = parseFloat(document.getElementById('entryKhadQty').value) || 0;
-      storeDeduction = { itemKey: formState.khadItem, qty };
-      title = `${formState.khadItem} (${qty} Bags from Godam)`;
-    } else if (formState.cat === 'Diesel/Machinery' && formState.machineryMode === 'own_tractor') {
-      const liters = parseFloat(document.getElementById('entryMachLiters').value) || 0;
-      const note = document.getElementById('entryMachNote').value.trim();
-      storeDeduction = { itemKey: 'Diesel', qty: liters };
-      title = `Apna Tractor (${liters}L Store Diesel)${note ? ' - ' + note : ''}`;
-    } else if (formState.cat === 'Diesel/Machinery' && formState.machineryMode === 'rented') {
-      const u = parseFloat(document.getElementById('entryRentUnits').value) || 0;
-      const r = parseFloat(document.getElementById('entryRentRate').value) || 0;
-      paymentStatus = document.getElementById('entryRentStatus').value;
-      const vendor = document.getElementById('entryRentVendor').value.trim();
-      title = `Kiraya Tractor (${u} × ₹${r})${vendor ? ' - ' + vendor : ''}`;
-    } else if (formState.cat === 'Mazdoor') {
-      if (formState.mazdoorMode === 'daily') {
-        const w = document.getElementById('entryMazWorkers').value;
-        const d = document.getElementById('entryMazDays').value;
-        const r = document.getElementById('entryMazRate').value;
-        title = `Mazdoor (${w} Workers × ${d} Days × ₹${r})`;
       } else {
-        const peshgi = document.getElementById('entryMazPeshgi').value;
-        title = `Mazdoor Contract (Theka) • Peshgi Paid: ₹${peshgi}`;
+        res = store.recordStorePurchase({
+          kind: 'custom',
+          customCategory: 'Tractor/Diesel',
+          itemName: dieselItemName,
+          unit: unitResolved.storageUnit,
+          qty: parseFloat(document.getElementById('entryDieselBuyLiters').value) || 0,
+          rate: parseFloat(document.getElementById('entryDieselBuyRate').value) || 0,
+          season,
+          date,
+          createdAt: nowIso
+        });
       }
     } else {
-      const note = document.getElementById('entryDirectNote').value.trim();
-      title = `${formState.cat}${note ? ' - ' + note : ' Expense'}`;
-    }
-
-    let cropId = document.getElementById('entryKharchaCrop')?.value;
-    let createdNewCrop = null;
-    const supportsInlineNewCrop =
-      formState.cat === 'Seed' &&
-      (formState.seedMode === 'direct' || formState.seedMode === 'use_seed');
-    if (supportsInlineNewCrop && cropId === '__NEW__') {
-      const rawName = (document.getElementById('entryNewCropName')?.value || '').trim();
-      const newBigha = parseFloat(document.getElementById('entryNewCropBigha')?.value) || 0;
-      if (!rawName) {
-        ui.showToast('Please enter the New Crop Name.', 'error');
-        document.getElementById('entryNewCropName')?.focus();
-        return;
-      }
-      const parenMatch = rawName.match(/^(.+?)\s*\((.+?)\)\s*$/);
-      const cropHindi = parenMatch ? parenMatch[1].trim() : rawName;
-      const cropEn = parenMatch ? parenMatch[2].trim() : rawName;
-      const cropRes = store.addCrop({
-        name: cropEn,
-        hindiName: cropHindi,
+      res = store.recordStorePurchase({
+        kind: 'custom',
+        customCategory: 'Dawai / Spray',
+        itemName: document.getElementById('entryDawaiName')?.value.trim() || '',
+        unit: unitResolved.storageUnit,
+        qty: parseFloat(document.getElementById('entryDawaiQty')?.value) || 0,
+        rate: parseFloat(document.getElementById('entryDawaiRate')?.value) || 0,
         season,
-        bigha: newBigha
+        date,
+        createdAt: nowIso
       });
-      if (!cropRes.ok) {
-        ui.showToast(cropRes.error, 'error');
-        return;
-      }
-      createdNewCrop = cropRes.crop;
-      cropId = createdNewCrop.id;
     }
-
-    if (allowZeroSeedDirect) {
-      const qtyText = document.getElementById('entryDirectQty')?.value.trim() || '';
-      const note = document.getElementById('entryDirectNote')?.value.trim() || '';
-      const targetCrop = createdNewCrop || store.getCropById(cropId);
-      const targetName = targetCrop ? targetCrop.hindiName : 'Crop';
-      const qtyPart = qtyText ? ` (${qtyText})` : '';
-      const notePart = note ? ` - ${note}` : '';
-      title =
-        amount === 0
-          ? `Seed Sown: ${targetName}${qtyPart} — Ghar ka Beej (₹0)`
-          : `Seed Purchase: ${targetName}${qtyPart}${notePart || ' (Direct Cash)'}`;
-    }
-
-    if (!formState.splitByBigha && !cropId) {
-      return ui.showToast('Please add a crop first before recording field expenses.', 'error');
-    }
-    const res = store.recordFieldExpense({
-      category: formState.cat,
-      title,
-      amount,
-      paymentStatus,
-      cropId,
-      splitAcrossBigha: formState.cat !== 'Seed' && formState.splitByBigha && !createdNewCrop,
-      season,
-      date,
-      createdAt: new Date().toISOString(),
-      storeDeduction,
-      allowZero: allowZeroSeedDirect || allowZeroGodamUse
-    });
 
     if (!res.ok) return ui.showToast(res.error, 'error');
+    formState.dawaiName = '';
+    formState.customItemName = '';
     completeKharchaSave();
   }
 
@@ -1058,201 +820,87 @@
     const { store, ui } = KK;
     const period = store.state.selectedPeriod;
     const totals = store.getStoreTotals(period);
-    const subTab = store.state.godamSubTab || 'inputs';
-    const filteredCrops = store.getFilteredCrops();
 
     const activeInputItems = totals.items.filter((item) => item.qty > 0);
+    const storeFormHtml = renderKharchaStoreForm();
+    const stockCardsHtml =
+      activeInputItems.length === 0
+        ? ''
+        : `
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        ${activeInputItems
+          .map((item) => {
+            const totalVal = item.qty * item.avgCost;
+            const isLow = item.qty <= (item.lowThreshold || 2);
+            const isSeed = item.kind === 'seed';
+            const isCustom = item.kind === 'custom';
+            const itemKey = isSeed || isCustom ? item.key : item.name;
+            const unitText = item.unit === 'Bags' ? 'bori' : item.unit === 'Liters' ? 'liter' : item.unit === 'Kg' ? 'kg' : item.unit;
+            const rateText = item.avgCost > 0 ? `₹${Math.round(item.avgCost).toLocaleString('en-IN')} / ${ui.escapeHtml(unitText)}` : 'Rate darj nahi';
+            const cat = isSeed
+              ? 'Seed'
+              : isCustom
+              ? 'Dawai'
+              : item.name === 'Diesel'
+              ? 'Diesel/Machinery'
+              : 'Urea/Khad';
+            const buyMode = isSeed
+              ? 'buy_seed'
+              : item.name === 'Diesel'
+              ? 'buy_diesel'
+              : 'buy';
 
-    const subTabNavHtml = `
-      <div class="kk-segmented grid-cols-2">
-        <button onclick="KisanKhata.actions.setGodamSubTab('inputs')" class="kk-seg-btn py-2.5 text-sm ${subTab === 'inputs' ? 'is-active' : ''}">
-          🧪 Khad, Diesel &amp; Beej
-        </button>
-        <button onclick="KisanKhata.actions.setGodamSubTab('harvest')" class="kk-seg-btn py-2.5 text-sm ${subTab === 'harvest' ? 'is-active' : ''}">
-          🌾 Fasal Stock
-        </button>
+            return `
+              <article class="kk-card kk-card-interactive p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-xl">
+                      ${item.icon}
+                    </div>
+                    <div>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <h4 class="text-base font-extrabold text-slate-900">${ui.escapeHtml(item.name)}</h4>
+                        ${isSeed ? '<span class="kk-text-13 font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded">Beej</span>' : ''}
+                        ${isCustom && item.customCategory ? `<span class="kk-text-13 font-bold bg-slate-100 text-slate-800 px-2 py-0.5 rounded">${ui.escapeHtml(item.customCategory)}</span>` : ''}
+                      </div>
+                      <p class="kk-text-13 text-slate-700 font-semibold">${rateText}</p>
+                    </div>
+                  </div>
+                  <span class="kk-text-13 font-extrabold px-2.5 py-0.5 rounded-full ${isLow ? 'bg-rose-100 text-rose-900 border border-rose-200' : 'bg-emerald-100 text-emerald-900 border border-emerald-200'}">
+                    ${isLow ? 'Kam Stock' : 'Maujood'}
+                  </span>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-baseline justify-between">
+                  <div>
+                    <span class="kk-text-13 font-bold text-slate-700 block">Bacha Hua</span>
+                    <span class="text-xl font-extrabold tabular-nums text-slate-900">${item.qty}</span>
+                    <span class="text-sm font-bold text-slate-700">${ui.escapeHtml(unitText)}</span>
+                  </div>
+                  <div class="text-right">
+                    <span class="kk-text-13 font-bold text-slate-700 block">Stock Ki Keemat</span>
+                    <span class="text-base font-extrabold tabular-nums text-slate-900">${ui.formatINR(totalVal)}</span>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('')}
       </div>
     `;
 
-    let bodyHtml = '';
-
-    if (subTab === 'inputs') {
-      const storeFormHtml = renderKharchaStoreForm();
-      const stockCardsHtml =
-        activeInputItems.length === 0
-          ? ''
-          : `
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          ${activeInputItems
-            .map((item) => {
-              const totalVal = item.qty * item.avgCost;
-              const isLow = item.qty <= (item.lowThreshold || 2);
-              const isSeed = item.kind === 'seed';
-              const itemKey = isSeed ? item.key : item.name;
-              const unitText = item.unit === 'Bags' ? 'bori' : item.unit === 'Liters' ? 'liter' : item.unit === 'Kg' ? 'kg' : item.unit;
-              const rateText = item.avgCost > 0 ? `₹${Math.round(item.avgCost).toLocaleString('en-IN')} / ${ui.escapeHtml(unitText)}` : 'Rate darj nahi';
-              const cat = isSeed
-                ? 'Seed'
-                : item.name === 'Diesel'
-                ? 'Diesel/Machinery'
-                : 'Urea/Khad';
-              const buyMode = isSeed
-                ? 'buy_seed'
-                : item.name === 'Diesel'
-                ? 'buy_diesel'
-                : 'buy';
-              const useMode = isSeed
-                ? 'use_seed'
-                : item.name === 'Diesel'
-                ? 'own_tractor'
-                : 'use';
-
-              return `
-                <article class="kk-card kk-card-interactive p-4 flex flex-col justify-between gap-3">
-                  <div class="space-y-2.5">
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="flex items-center gap-2.5">
-                        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-xl">
-                          ${item.icon}
-                        </div>
-                        <div>
-                          <div class="flex items-center gap-1.5 flex-wrap">
-                            <h4 class="text-base font-extrabold text-slate-900">${ui.escapeHtml(item.name)}</h4>
-                            ${isSeed ? '<span class="kk-text-13 font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded">Beej</span>' : ''}
-                          </div>
-                          <p class="kk-text-13 text-slate-700 font-semibold">${rateText}</p>
-                        </div>
-                      </div>
-                      <span class="kk-text-13 font-extrabold px-2.5 py-0.5 rounded-full ${isLow ? 'bg-rose-100 text-rose-900 border border-rose-200' : 'bg-emerald-100 text-emerald-900 border border-emerald-200'}">
-                        ${isLow ? 'Kam Stock' : 'Maujood'}
-                      </span>
-                    </div>
-
-                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-baseline justify-between">
-                      <div>
-                        <span class="kk-text-13 font-bold text-slate-700 block">Bacha Hua</span>
-                        <span class="text-xl font-extrabold tabular-nums text-slate-900">${item.qty}</span>
-                        <span class="text-sm font-bold text-slate-700">${ui.escapeHtml(unitText)}</span>
-                      </div>
-                      <div class="text-right">
-                        <span class="kk-text-13 font-bold text-slate-700 block">Stock Ki Keemat</span>
-                        <span class="text-base font-extrabold tabular-nums text-slate-900">${ui.formatINR(totalVal)}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                    <button type="button" onclick="KisanKhata.tabs.godam.startCardAction('${cat}', '${buyMode}', '${ui.escapeHtml(itemKey)}')" class="kk-btn kk-btn-sm kk-btn-dark">+ Aur Khareedein</button>
-                    <button type="button" onclick="KisanKhata.tabs.godam.startCardAction('${cat}', '${useMode}', '${ui.escapeHtml(itemKey)}')" class="kk-btn kk-btn-sm kk-btn-ghost">Khet Mein Lagaya</button>
-                  </div>
-                </article>
-              `;
-            })
-            .join('')}
-        </div>
-      `;
-
-      bodyHtml = `
-        <div class="space-y-4">
-          ${storeFormHtml}
-          ${stockCardsHtml}
-        </div>
-      `;
-    } else {
-      const oldStockSectionHtml =
-        filteredCrops.length === 0 || formState.showOldStockForm
-          ? renderOldStockForm()
-          : `
-            <div class="flex justify-end">
-              <button type="button" onclick="KisanKhata.tabs.godam.toggleOldStock(true)" class="kk-btn kk-btn-sm kk-btn-amber">+ Purana Stock</button>
-            </div>
-          `;
-
-      const harvestCardsHtml =
-        filteredCrops.length === 0
-          ? ''
-          : `
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              ${filteredCrops
-                .map((crop) => {
-                  const m = store.getCropMetrics(crop.id);
-                  const pctSold =
-                    crop.harvestedQuintals > 0
-                      ? Math.min(100, Math.round((crop.soldQuintals / crop.harvestedQuintals) * 100))
-                      : 0;
-
-                  return `
-                    <article class="kk-card kk-card-interactive p-4 flex flex-col justify-between gap-3">
-                      <div class="space-y-3">
-                        <div class="flex items-start justify-between gap-2">
-                          <div class="flex items-center gap-2.5">
-                            <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-xl">
-                              ${crop.icon}
-                            </div>
-                            <div>
-                              <h4 class="text-base font-extrabold text-slate-900">${ui.escapeHtml(crop.name)} (${ui.escapeHtml(crop.hindiName)})</h4>
-                              <p class="kk-text-13 text-slate-700 font-medium">${ui.escapeHtml(crop.season)} • ${crop.bigha} Bigha</p>
-                            </div>
-                          </div>
-                          <span class="text-sm font-extrabold tabular-nums bg-amber-100 text-amber-950 border border-amber-300 px-2.5 py-1 rounded-xl">
-                            ${m.remainingStock} Qtl Baaki
-                          </span>
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-sm">
-                          <div>
-                            <span class="kk-text-13 font-bold text-slate-700 block">Kati Hui</span>
-                            <span class="font-extrabold tabular-nums text-slate-900">${crop.harvestedQuintals} Qtl</span>
-                          </div>
-                          <div>
-                            <span class="kk-text-13 font-bold text-slate-700 block">Biki Hui</span>
-                            <span class="font-extrabold tabular-nums text-kisan-700">${crop.soldQuintals} Qtl</span>
-                          </div>
-                          <div class="text-right">
-                            <span class="kk-text-13 font-bold text-slate-700 block">Biki Hui %</span>
-                            <span class="font-extrabold tabular-nums text-slate-900">${pctSold}%</span>
-                          </div>
-                        </div>
-
-                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div class="h-full bg-kisan-600 rounded-full transition-all" style="width:${pctSold}%"></div>
-                        </div>
-                      </div>
-
-                      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                        <button onclick="KisanKhata.modals.openHarvest('${crop.id}')" class="kk-btn kk-btn-sm kk-btn-ghost">+ Nayi Upaj</button>
-                        <button onclick="KisanKhata.actions.goToEntry('bikri', { cropId: '${crop.id}' })" class="kk-btn kk-btn-sm kk-btn-primary">+ Mandi Bikri</button>
-                      </div>
-                    </article>
-                  `;
-                })
-                .join('')}
-            </div>
-          `;
-
-      bodyHtml = `
-        <div class="space-y-4">
-          ${oldStockSectionHtml}
-          ${harvestCardsHtml}
-        </div>
-      `;
-    }
-
     return `
       <div class="space-y-4 animate-kk-panel">
-        ${subTabNavHtml}
-        ${bodyHtml}
+        ${storeFormHtml}
+        ${stockCardsHtml}
       </div>
     `;
   }
 
   function afterRenderGodamTab() {
-    const subTab = KK.store.state.godamSubTab || 'inputs';
-    if (subTab === 'inputs') {
-      recalcKharcha();
-      formState.resetAfterSave = false;
-      formState.savedBannerMsg = '';
-    }
+    recalcKharcha();
+    formState.resetAfterSave = false;
+    formState.savedBannerMsg = '';
   }
 
   KK.tabs = KK.tabs || {};
@@ -1277,6 +925,109 @@
       formState.kharchaCropChoice = '';
       formState.resetAfterSave = false;
       formState.savedBannerMsg = '';
+      if (cat === 'Seed') {
+        formState.seedUnit = 'Kg';
+        formState.seedManualUnit = '';
+      } else if (cat === 'Urea/Khad') {
+        formState.khadUnit = 'Bags';
+        formState.khadManualUnit = '';
+      } else if (cat === 'Diesel/Machinery') {
+        formState.dieselName = 'Diesel';
+        formState.dieselUnit = 'Liter';
+        formState.dieselManualUnit = '';
+      } else if (cat === 'Dawai') {
+        formState.dawaiUnit = 'ml';
+        formState.dawaiManualUnit = '';
+      } else if (cat === '__OTHER_ADD__') {
+        formState.customItemName = '';
+        formState.customItemUnit = 'Piece';
+        formState.customManualUnit = '';
+      } else {
+        const customCat = KK.store.getCustomGodamCategories().find((c) => c.id === cat);
+        if (customCat) {
+          formState.customItemName = customCat.label;
+          formState.customItemUnit = 'Piece';
+          formState.customManualUnit = '';
+        }
+      }
+      KK.app.renderActiveTab();
+      if (cat === '__OTHER_ADD__') {
+        setTimeout(() => document.getElementById('entryCustomItemName')?.focus(), 20);
+      }
+    },
+    onGodamUnitChange(val) {
+      const unitFieldMap = {
+        Seed: ['seedUnit', 'seedManualUnit'],
+        'Urea/Khad': ['khadUnit', 'khadManualUnit'],
+        'Diesel/Machinery': ['dieselUnit', 'dieselManualUnit'],
+        Dawai: ['dawaiUnit', 'dawaiManualUnit']
+      };
+      const pair = unitFieldMap[formState.cat] || ['customItemUnit', 'customManualUnit'];
+      formState[pair[0]] = val;
+      if (val !== '__OTHER__') formState[pair[1]] = '';
+      KK.app.renderActiveTab();
+      if (val === '__OTHER__') {
+        setTimeout(() => document.getElementById('entryGodamManualUnit')?.focus(), 20);
+      }
+    },
+    onManualUnitInput(val) {
+      const unitFieldMap = {
+        Seed: 'seedManualUnit',
+        'Urea/Khad': 'khadManualUnit',
+        'Diesel/Machinery': 'dieselManualUnit',
+        Dawai: 'dawaiManualUnit'
+      };
+      const key = unitFieldMap[formState.cat] || 'customManualUnit';
+      formState[key] = val;
+    },
+    setDieselName(val) {
+      formState.dieselName = val;
+      recalcKharcha();
+    },
+    setDawaiName(val) {
+      formState.dawaiName = val;
+      recalcKharcha();
+    },
+    setDawaiUnit(val) {
+      formState.dawaiUnit = val;
+      KK.app.renderActiveTab();
+    },
+    toggleAddCategory(show) {
+      formState.showAddCategoryInput = Boolean(show);
+      KK.app.renderActiveTab();
+      if (show) {
+        setTimeout(() => {
+          const el = document.getElementById('godamNewCatInput');
+          if (el) el.focus();
+        }, 20);
+      }
+    },
+    saveCustomCategory() {
+      const inputEl = document.getElementById('godamNewCatInput');
+      const raw = inputEl ? inputEl.value : '';
+      const res = KK.store.addCustomGodamCategory(raw);
+      if (!res.ok) {
+        KK.ui.showToast(res.error, 'error');
+        if (inputEl) inputEl.focus();
+        return;
+      }
+      formState.showAddCategoryInput = false;
+      formState.cat = res.category.id;
+      formState.customItemName = res.category.label;
+      formState.customItemUnit = 'Piece';
+      formState.customManualUnit = '';
+      formState.resetAfterSave = false;
+      formState.savedBannerMsg = '';
+      KK.app.renderActiveTab();
+      setTimeout(() => document.getElementById('entryCustomItemName')?.focus(), 20);
+      KK.ui.showToast(`${res.category.label} category jodi gayi ✓`, 'success');
+    },
+    setCustomItemName(val) {
+      formState.customItemName = val;
+      recalcKharcha();
+    },
+    setCustomItemUnit(val) {
+      formState.customItemUnit = val;
       KK.app.renderActiveTab();
     },
     setSeedMode(mode) {
@@ -1342,7 +1093,8 @@
     },
     fillSeedSuggestion(name, unit) {
       formState.seedName = name;
-      formState.seedUnit = unit;
+      formState.seedUnit = normalizeGodamUnit(unit).selectVal;
+      formState.seedManualUnit = '';
       KK.app.renderActiveTab();
     },
     onSeedItemChange(key) {

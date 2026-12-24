@@ -285,13 +285,19 @@
       !isLocked &&
       tx.type === 'expense' &&
       (tx.amount === null || tx.amount === undefined || tx.status === 'pending_amount');
+    const isSeedPendingLater = isPending && tx.seedSource === 'later';
     const categoryLabel = store.getCategoryDisplayLabel(tx.category);
     const timeLabel = formatISTDateTime(tx.createdAt, tx.date);
     const lockBadgeHtml = isLocked
       ? `<span class="kk-locked-badge">${ui.svgIcon('lock', 13)}<span>Final</span></span>`
       : '';
 
-    const rightSideHtml = isPending
+    const rightSideHtml = isSeedPendingLater
+      ? `<div class="flex flex-col items-end gap-1 shrink-0">
+          <span class="text-base font-extrabold tabular-nums text-amber-800">₹0 <span class="text-xs font-bold">(Baaki)</span></span>
+          <span class="kk-text-13 font-extrabold text-amber-900 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-full">Baad Mein</span>
+        </div>`
+      : isPending
       ? `<span class="kk-text-13 font-extrabold text-amber-900 bg-amber-100 border border-amber-300 px-3 py-1 rounded-full shrink-0">Baaki ₹</span>`
       : tx.type === 'sale'
       ? `<div class="flex flex-col items-end gap-1 shrink-0">
@@ -304,7 +310,9 @@
         </div>`;
 
     const bottomBarHtml = isPending
-      ? `<div class="pt-1">${ui.renderPendingAmountControl(tx.id)}</div>`
+      ? `<div class="pt-1">${ui.renderPendingAmountControl(tx.id, {
+          label: isSeedPendingLater ? '+ Payment Daalein' : '₹ Daalein'
+        })}</div>`
       : '';
 
     return `

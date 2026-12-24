@@ -144,7 +144,7 @@
           </div>
           <div>
             <label class="kk-label">Bigha Allocated *</label>
-            <input type="number" id="modalCropBigha" step="0.5" min="0.5" value="1" oninput="KisanKhata.modals.updateLandHint({ preserveInput: true })" required class="kk-input" />
+            <input type="number" id="modalCropBigha" step="any" min="0.5" value="1" oninput="KisanKhata.modals.updateLandHint({ preserveInput: true })" required class="kk-input" />
           </div>
         </div>
 
@@ -161,11 +161,11 @@
           <div id="modalSeedMarketFields" class="kk-seed-inline-grid hidden">
             <div>
               <label for="modalSeedMarketQty" class="kk-label">Qty (kg)</label>
-              <input type="number" id="modalSeedMarketQty" step="0.5" min="0.5" placeholder="e.g., 10" class="kk-input" />
+              <input type="number" id="modalSeedMarketQty" step="any" min="0.01" placeholder="e.g., 10" class="kk-input" />
             </div>
             <div>
               <label for="modalSeedMarketCost" class="kk-label">Seed Cost ₹ *</label>
-              <input type="number" id="modalSeedMarketCost" step="1" min="1" placeholder="e.g., 1500" class="kk-input" />
+              <input type="number" id="modalSeedMarketCost" step="any" min="0.01" placeholder="e.g., 1500" class="kk-input" />
             </div>
           </div>
 
@@ -177,7 +177,7 @@
               </div>
               <div>
                 <label for="modalSeedGodamQty" class="kk-label">Use Qty (kg)</label>
-                <input type="number" id="modalSeedGodamQty" step="0.5" min="0.5" oninput="this.setCustomValidity('')" placeholder="e.g., 10" class="kk-input" />
+                <input type="number" id="modalSeedGodamQty" step="any" min="0.01" oninput="this.setCustomValidity('')" placeholder="e.g., 10" class="kk-input" />
               </div>
             </div>
             <p id="modalSeedGodamEmpty" class="hidden kk-seed-godam-empty">Godam mein abhi koi Beej stock nahi hai.</p>
@@ -186,11 +186,10 @@
 
         <div id="modalCropLandHint" class="bg-kisan-50 border border-kisan-200 rounded-xl px-3 py-1.5 text-sm font-bold text-kisan-900"></div>
 
-        <div id="modalQuickLandBox" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-1.5">
-          <label for="modalQuickTotalLand" class="kk-text-13 font-extrabold text-amber-950 block">Total Farm Zameen Set / Badhayein (Bigha)</label>
+        <div id="modalQuickLandBox" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-2.5">
           <div class="flex items-center gap-2">
-            <input type="number" id="modalQuickTotalLand" step="0.5" min="0.5" placeholder="e.g., 10" class="kk-input bg-white flex-1" />
-            <button type="button" onclick="KisanKhata.modals.applyQuickTotalLand()" class="kk-btn kk-btn-sm kk-btn-amber shrink-0">Total Set Karein</button>
+            <input type="number" id="modalQuickTotalLand" step="any" min="0.01" oninput="this.setCustomValidity('')" placeholder="Add Bigha" aria-label="Add Bigha" class="kk-input bg-white flex-1" />
+            <button type="button" onclick="KisanKhata.modals.applyQuickTotalLand()" class="kk-btn kk-btn-sm kk-btn-amber shrink-0">Set</button>
           </div>
         </div>
 
@@ -204,22 +203,63 @@
   <!-- ===================================================================== -->
   <div id="harvestModal" onclick="if (event.target === this) KisanKhata.modals.closeHarvest()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
-      <div class="px-5 py-4 bg-kisan-700 text-white flex items-center justify-between">
-        <div>
-          <h3 id="modalHarvestTitle" class="text-base font-extrabold">Nayi Upaj (Add Harvest)</h3>
-          <p id="modalHarvestSubtitle" class="text-sm text-kisan-100">Crop Name</p>
+      <div class="px-5 py-3.5 bg-kisan-700 text-white flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="modalHarvestTitle" class="text-base font-extrabold leading-tight">Nayi Upaj (Add Harvest)</h3>
+          <p id="modalHarvestSubtitle" class="text-sm text-kisan-100 truncate">Crop Name • 0 Bigha</p>
         </div>
-        <button type="button" onclick="KisanKhata.modals.closeHarvest()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+        <button type="button" onclick="KisanKhata.modals.closeHarvest()" aria-label="Close" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold text-lg leading-none shrink-0">×</button>
       </div>
 
-      <form onsubmit="KisanKhata.modals.submitHarvest(event)" class="p-4 sm:p-5 space-y-4">
+      <form onsubmit="KisanKhata.modals.submitHarvest(event)" class="kk-harvest-body space-y-3">
         <input type="hidden" id="modalHarvestCropId" />
         <input type="hidden" id="modalHarvestMode" value="add" />
-        <div>
-          <label id="modalHarvestQtyLabel" class="kk-label">Harvested Quantity to Add to Godam (Quintals)</label>
-          <input type="number" id="modalHarvestQty" step="0.5" min="0.5" required placeholder="e.g., 12" class="kk-input text-base font-extrabold" />
+
+        <div class="kk-harvest-info-bar">
+          <svg class="kk-harvest-info-icon" width="18" height="18" style="width: 18px; height: 18px; flex-shrink: 0; color: #166534;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 16v-4"></path>
+            <path d="M12 8h.01"></path>
+          </svg>
+          <span>Upaj kahan gayi? (Where did the harvest go?)</span>
         </div>
-        <button type="submit" id="modalHarvestSubmitBtn" class="kk-btn kk-btn-lg kk-btn-primary w-full">Add Quintals to Godam ✓</button>
+
+        <label id="harvestCardGodam" for="harvestDestGodam" class="kk-harvest-card is-selected space-y-2.5">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" id="harvestDestGodam" name="harvestDest" value="godam" checked onchange="KisanKhata.modals.onHarvestDestChange()" class="kk-harvest-radio" />
+            <span class="text-base font-extrabold text-slate-900">Godam / Store</span>
+          </div>
+
+          <div id="harvestGodamFields" class="pl-7 space-y-1.5 transition-opacity">
+            <label for="modalHarvestQty" class="kk-label mb-1">Kitna Nikla?</label>
+            <div class="kk-harvest-qty-row">
+              <input type="number" id="modalHarvestQty" step="any" min="0.01" required placeholder="e.g., 25" onfocus="KisanKhata.modals.selectGodamHarvestOption()" onclick="KisanKhata.modals.selectGodamHarvestOption()" class="kk-harvest-qty-input" />
+              <select id="modalHarvestUnit" onchange="KisanKhata.modals.selectGodamHarvestOption()" onclick="KisanKhata.modals.selectGodamHarvestOption()" class="kk-harvest-qty-select">
+                <option value="qtl">Quintal (Qtl)</option>
+                <option value="kg">Kg</option>
+              </select>
+            </div>
+            <p class="text-xs font-medium text-slate-600">1 Quintal = 100 kg</p>
+          </div>
+        </label>
+
+        <label id="harvestCardMandi" for="harvestDestMandi" class="kk-harvest-card space-y-2.5">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" id="harvestDestMandi" name="harvestDest" value="mandi_direct" onchange="KisanKhata.modals.onHarvestDestChange()" class="kk-harvest-radio" />
+            <span class="text-base font-extrabold text-slate-900">Direct to Mandi</span>
+          </div>
+
+          <div class="ml-7 kk-harvest-tip">
+            <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18h6"></path>
+              <path d="M10 22h4"></path>
+              <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
+            </svg>
+            <span>Mandi se tulai parchi aane par exact quintal Bikri mein likhein</span>
+          </div>
+        </label>
+
+        <button type="submit" id="modalHarvestSubmitBtn" class="kk-btn kk-btn-lg kk-btn-primary w-full">Save Upaj ✓</button>
       </form>
     </div>
   </div>
@@ -274,7 +314,7 @@
         </div>
         <div>
           <label class="kk-label">Total Farm Land (Bigha)</label>
-          <input type="number" id="modalFarmLand" step="0.5" min="0" required placeholder="e.g., 10" class="kk-input text-base font-extrabold" />
+          <input type="number" id="modalFarmLand" step="any" min="0" required placeholder="e.g., 10" class="kk-input text-base font-extrabold" />
           <p id="modalFarmLandLockHint" class="hidden kk-text-13 font-bold text-amber-900 mt-1.5"></p>
         </div>
         <button type="submit" class="kk-btn kk-btn-lg kk-btn-primary w-full">Save Farm Setup ✓</button>
@@ -534,9 +574,9 @@
           <input
             type="number"
             id="modalPendingAmountInput"
-            inputmode="numeric"
-            min="1"
-            step="1"
+            inputmode="decimal"
+            min="0.01"
+            step="any"
             required
             placeholder="e.g., 800"
             class="kk-input text-lg font-extrabold bg-white"
@@ -654,6 +694,19 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- LIGHTWEIGHT SHARED MODAL 8: CROP DETAIL CARD (FROM HISAAB)            -->
+  <!-- ===================================================================== -->
+  <div id="cropDetailModal" onclick="if (event.target === this) KisanKhata.modals.closeCropDetailModal()" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl kk-modal-panel-tall flex flex-col shadow-2xl animate-kk-panel overflow-hidden border border-slate-200">
+      <div class="px-4 py-3 bg-kisan-800 text-white flex items-center justify-between shrink-0">
+        <h3 id="cropDetailModalTitle" class="text-base font-extrabold leading-tight">Fasal Detail</h3>
+        <button type="button" onclick="KisanKhata.modals.closeCropDetailModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div id="cropDetailModalBody" class="p-4 overflow-y-auto overscroll-contain space-y-3"></div>
+    </div>
+  </div>
+
   <!-- APPLICATION SCRIPTS (Classic ordered loading works on both file:// and HTTP) -->
   <script defer src="js/data.js"></script>
   <script defer src="js/local-db.js"></script>
@@ -666,7 +719,6 @@
   <script defer src="js/tabs/hisaab.js"></script>
   <script defer src="js/tabs/more.js"></script>
   <script defer src="js/tabs/overview.js"></script>
-  <script defer src="js/tabs/crops.js"></script>
   <script defer src="js/tabs/godam.js"></script>
   <script defer src="js/tabs/ledger.js"></script>
   <script defer src="js/tabs/entry.js"></script>

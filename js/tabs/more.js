@@ -1,24 +1,22 @@
 /* ==========================================================================
-   Tab 3: More (Crops & Land, Godam & Store, Detailed Entry, Backup & Settings)
+   Tab 3: More (Godam & Store, Bikri, Backup & Sync)
    ========================================================================== */
 (function (global) {
   'use strict';
 
   const KK = (global.KisanKhata = global.KisanKhata || {});
 
+  function resolveMoreSubTab(rawSub) {
+    const valid = ['godam', 'entry', 'backup'];
+    return valid.includes(rawSub) ? rawSub : 'godam';
+  }
+
   function renderMoreTab() {
     const { store } = KK;
-    const subTab = store.state.moreSubTab || 'crops';
+    const subTab = resolveMoreSubTab(store.state.moreSubTab);
 
     const subNavHtml = `
-      <div class="kk-segmented grid-cols-2 sm:grid-cols-4">
-        <button
-          type="button"
-          onclick="KisanKhata.actions.setMoreSubTab('crops')"
-          class="kk-seg-btn py-2.5 text-sm ${subTab === 'crops' ? 'is-active' : ''}"
-        >
-          🌾 Crops & Land
-        </button>
+      <div class="kk-segmented grid-cols-3">
         <button
           type="button"
           onclick="KisanKhata.actions.setMoreSubTab('godam')"
@@ -44,12 +42,11 @@
     `;
 
     const moduleMap = {
-      crops: KK.tabs.crops,
       godam: KK.tabs.godam,
       entry: KK.tabs.entry,
       backup: KK.tabs.backup
     };
-    const activeMod = moduleMap[subTab] || KK.tabs.crops;
+    const activeMod = moduleMap[subTab] || KK.tabs.godam;
     const innerHtml = activeMod && typeof activeMod.render === 'function' ? activeMod.render() : '';
 
     return `
@@ -63,9 +60,8 @@
   }
 
   function afterRenderMoreTab() {
-    const subTab = KK.store.state.moreSubTab || 'crops';
+    const subTab = resolveMoreSubTab(KK.store.state.moreSubTab);
     const moduleMap = {
-      crops: KK.tabs.crops,
       godam: KK.tabs.godam,
       entry: KK.tabs.entry,
       backup: KK.tabs.backup

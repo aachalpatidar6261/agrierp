@@ -188,8 +188,9 @@
     return period || 'Rabi 2026';
   }
 
-  function renderPendingAmountControl(txId) {
+  function renderPendingAmountControl(txId, opts = {}) {
     const safeId = escapeHtml(txId);
+    const btnLabel = escapeHtml((opts && opts.label) || '₹ Daalein');
     return `
       <div class="mt-1.5">
         <button
@@ -197,7 +198,7 @@
           onclick="KisanKhata.modals.openPendingAmount('${safeId}')"
           class="kk-pending-pill"
         >
-          ₹ Daalein
+          ${btnLabel}
         </button>
       </div>
     `;
@@ -331,11 +332,16 @@
   }
 
   function renderTransactionRow(t, crop, opts = {}) {
+    const canTapCrop = Boolean(opts && opts.openCropDetailOnTap && crop && crop.id);
     const cropBadgeInner = crop
       ? `${svgIcon('sprout', 14)}<span>${escapeHtml(crop.hindiName || crop.name)}</span>`
       : t.type === 'store_purchase'
       ? `${svgIcon('warehouse', 14)}<span>Godam Store</span>`
       : `${svgIcon('sprout', 14)}<span>${escapeHtml(t.cropLabel || 'General / Common')}</span>`;
+    const rowCropClickAttr = canTapCrop
+      ? ` role="button" tabindex="0" onclick="if (event.target.closest('button, input, a')) return; KisanKhata.modals.openCropDetailModal('${escapeHtml(crop.id)}')" onkeydown="if (event.target === this && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); KisanKhata.modals.openCropDetailModal('${escapeHtml(crop.id)}'); }"`
+      : '';
+    const rowCursorCls = canTapCrop ? 'cursor-pointer' : '';
     const isLocked = Boolean(KK.store && KK.store.isEntryLocked(t));
     const categoryDisplay =
       KK.store && typeof KK.store.getCategoryDisplayLabel === 'function'
@@ -365,7 +371,7 @@
             </div>`
           : '';
       return `
-        <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
+        <div${rowCropClickAttr} class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition ${rowCursorCls}">
           <div class="min-w-0 space-y-1.5">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="kk-text-13 font-extrabold bg-kisan-50 text-kisan-800 border border-kisan-200 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5">${cropBadgeInner}</span>
@@ -402,9 +408,12 @@
     const isUdhaar = t.paymentStatus === 'Udhaar';
     const isPendingAmount =
       !isLocked && (t.amount === null || t.amount === undefined || t.status === 'pending_amount');
+    const isSeedPendingLater = isPendingAmount && t.seedSource === 'later';
     const isFromStore = KK.store && KK.store.isFromStoreExpense(t);
     const isZeroHomeSeed = !isPendingAmount && t.amount === 0 && /ghar ka beej/i.test(t.title || '');
-    const typeLabel = isPendingAmount
+    const typeLabel = isSeedPendingLater
+      ? 'Baad Mein'
+      : isPendingAmount
       ? 'Baaki ₹'
       : isZeroHomeSeed
       ? 'Ghar Ka Beej'
@@ -413,7 +422,9 @@
       : isFromStore
       ? 'Godam Se Lagaya'
       : 'Khet Kharcha';
-    const amtText = isPendingAmount
+    const amtText = isSeedPendingLater
+      ? '₹0 (Baaki)'
+      : isPendingAmount
       ? '₹ ?'
       : t.amount === 0
       ? formatINR(0)
@@ -424,7 +435,7 @@
       ? 'text-emerald-700'
       : 'text-rose-700';
     return `
-      <div class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition">
+      <div${rowCropClickAttr} class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 transition ${rowCursorCls}">
         <div class="min-w-0 space-y-1.5">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="kk-text-13 font-extrabold bg-slate-100 text-slate-900 border border-slate-200 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5">${cropBadgeInner}</span>
@@ -433,7 +444,7 @@
             <span class="kk-text-13 text-slate-700 font-semibold">${escapeHtml(t.date)}</span>
           </div>
           <div class="text-base font-bold text-slate-900">${escapeHtml(t.title)}</div>
-          ${isPendingAmount ? renderPendingAmountControl(t.id) : ''}
+          ${isPendingAmount ? renderPendingAmountControl(t.id, { label: isSeedPendingLater ? '+ Payment Daalein' : '₹ Daalein' }) : ''}
           ${
             isUdhaar
               ? `<button onclick="KisanKhata.actions.markExpensePaid('${t.id}')" class="mt-1 kk-btn kk-btn-sm kk-btn-amber">

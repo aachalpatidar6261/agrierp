@@ -7,13 +7,177 @@
   const KK = (global.KisanKhata = global.KisanKhata || {});
 
   const formState = {
-    prefillCropId: null
+    prefillCropId: null,
+    showOldStockForm: false
   };
 
   function applyPrefill(opts = {}) {
     if (opts.cropId) {
       formState.prefillCropId = opts.cropId;
     }
+    if (opts.openOldStock) {
+      formState.showOldStockForm = true;
+    }
+  }
+
+  function renderOldStockForm() {
+    const { store, ui } = KK;
+    const hasCrops = store.state.crops.length > 0;
+    return `
+      <form onsubmit="KisanKhata.tabs.entry.submitOldStock(event)" class="kk-card p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-extrabold text-slate-900">Purana Stock (Godam Mein Rakhi Fasal)</h3>
+          <button type="button" onclick="KisanKhata.tabs.entry.toggleOldStock(false)" class="kk-btn kk-btn-sm kk-btn-ghost">Cancel</button>
+        </div>
+
+        <div>
+          <label class="kk-label">1. Fasal Chunein ya Nayi Jodein</label>
+          <select id="entryOldChoice" onchange="KisanKhata.tabs.entry.toggleOldNewFields(this.value)" class="kk-select">
+            ${store.state.crops
+              .map((c) => `<option value="${c.id}">${c.icon} ${ui.escapeHtml(c.name)} (${ui.escapeHtml(c.hindiName)}) — ${ui.escapeHtml(c.season)}</option>`)
+              .join('')}
+            <option value="__NEW__" ${!hasCrops ? 'selected' : ''}>+ Nayi Fasal Jodein</option>
+          </select>
+        </div>
+
+        <div id="entryOldNewBox" class="${hasCrops ? 'hidden' : ''} grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div>
+            <label class="kk-label">Fasal (English Naam)</label>
+            <input type="text" id="entryOldEn" placeholder="e.g., Chickpea" class="kk-input" />
+          </div>
+          <div>
+            <label class="kk-label">Hindi Naam</label>
+            <input type="text" id="entryOldHi" placeholder="e.g., Chana" class="kk-input" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="kk-label">Season</label>
+            <select id="entryOldSeason" class="kk-select">
+              <option value="Rabi 2026-27">Rabi 2026</option>
+              <option value="Kharif 2026">Kharif 2026</option>
+              <option value="Zaid 2026">Zaid 2026</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="kk-label">Purana Stock (Quintal) *</label>
+            <input type="number" id="entryOldQty" step="0.5" min="0.5" required placeholder="e.g., 18" class="kk-input border-amber-400" />
+          </div>
+          <div>
+            <label class="kk-label">Pichhla Kharcha Jodein (₹)</label>
+            <input type="number" id="entryOldCost" min="0" placeholder="Optional e.g. 15000" class="kk-input" />
+          </div>
+        </div>
+
+        <button type="submit" class="kk-btn kk-btn-lg kk-btn-amber w-full">Godam Stock Save Karein ✓</button>
+      </form>
+    `;
+  }
+
+  function renderFasalStockSection() {
+    const { store, ui } = KK;
+    const filteredCrops = store.getFilteredCrops();
+
+    const headerHtml = `
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h3 class="text-base font-extrabold text-slate-900">Fasal Stock</h3>
+        ${
+          formState.showOldStockForm
+            ? ''
+            : `<button type="button" onclick="KisanKhata.tabs.entry.toggleOldStock(true)" class="kk-btn kk-btn-sm kk-btn-amber">+ Purana Stock</button>`
+        }
+      </div>
+    `;
+
+    const oldStockFormHtml = formState.showOldStockForm ? renderOldStockForm() : '';
+
+    const cardsHtml =
+      filteredCrops.length === 0
+        ? ''
+        : `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            ${filteredCrops
+              .map((crop) => {
+                const m = store.getCropMetrics(crop.id);
+                const availableQtl = Math.max(0, Number(m.remainingStock) || 0);
+                const isWeightPending = Boolean(crop.weightPending);
+                const canSell = availableQtl > 0 || isWeightPending;
+                const pctSold =
+                  crop.harvestedQuintals > 0
+                    ? Math.min(100, Math.round((crop.soldQuintals / crop.harvestedQuintals) * 100))
+                    : 0;
+                const actionGridCls = canSell ? 'grid-cols-2' : 'grid-cols-1';
+                const badgeText = isWeightPending
+                  ? availableQtl > 0
+                    ? `${availableQtl} Qtl + Weight Pending`
+                    : 'Weight Pending'
+                  : `${availableQtl} Qtl Baaki`;
+                const katiHuiText =
+                  isWeightPending && (Number(crop.harvestedQuintals) || 0) === 0
+                    ? 'Weight Pending'
+                    : `${crop.harvestedQuintals} Qtl`;
+
+                return `
+                  <article class="kk-card kk-card-interactive p-4 flex flex-col justify-between gap-3">
+                    <div class="space-y-3">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                          <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-xl">
+                            ${crop.icon}
+                          </div>
+                          <div>
+                            <h4 class="text-base font-extrabold text-slate-900">${ui.escapeHtml(crop.name)} (${ui.escapeHtml(crop.hindiName)})</h4>
+                            <p class="kk-text-13 text-slate-700 font-medium">${ui.escapeHtml(ui.getPeriodDisplayLabel(crop.season))} • ${crop.bigha} Bigha</p>
+                          </div>
+                        </div>
+                        <span class="text-sm font-extrabold tabular-nums bg-amber-100 text-amber-950 border border-amber-300 px-2.5 py-1 rounded-xl">
+                          ${badgeText}
+                        </span>
+                      </div>
+
+                      <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-sm">
+                        <div>
+                          <span class="kk-text-13 font-bold text-slate-700 block">Kati Hui</span>
+                          <span class="font-extrabold tabular-nums text-slate-900">${katiHuiText}</span>
+                        </div>
+                        <div>
+                          <span class="kk-text-13 font-bold text-slate-700 block">Biki Hui</span>
+                          <span class="font-extrabold tabular-nums text-kisan-700">${crop.soldQuintals} Qtl</span>
+                        </div>
+                        <div class="text-right">
+                          <span class="kk-text-13 font-bold text-slate-700 block">Biki Hui %</span>
+                          <span class="font-extrabold tabular-nums text-slate-900">${pctSold}%</span>
+                        </div>
+                      </div>
+
+                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-kisan-600 rounded-full transition-all" style="width:${pctSold}%"></div>
+                      </div>
+                    </div>
+
+                    <div class="grid ${actionGridCls} gap-2 pt-2 border-t border-slate-100">
+                      <button type="button" onclick="KisanKhata.modals.openHarvest('${ui.escapeHtml(crop.id)}')" class="kk-btn kk-btn-sm kk-btn-ghost">+ Nayi Upaj</button>
+                      ${
+                        canSell
+                          ? `<button type="button" onclick="KisanKhata.tabs.entry.selectCropForBikri('${ui.escapeHtml(crop.id)}')" class="kk-btn kk-btn-sm kk-btn-primary">+ Mandi Bikri</button>`
+                          : ''
+                      }
+                    </div>
+                  </article>
+                `;
+              })
+              .join('')}
+          </div>
+        `;
+
+    return `
+      <section class="space-y-3">
+        ${headerHtml}
+        ${oldStockFormHtml}
+        ${cardsHtml}
+      </section>
+    `;
   }
 
   function renderBikriForm() {
@@ -21,9 +185,9 @@
     const sellableCrops = (store.state.crops || []).filter((c) => {
       const rem = Math.max(
         0,
-        +((Number(c.harvestedQuintals) || 0) - (Number(c.soldQuintals) || 0)).toFixed(2)
+        +((Number(c.harvestedQuintals) || 0) - (Number(c.soldQuintals) || 0)).toFixed(4)
       );
-      return rem > 0;
+      return rem > 0 || Boolean(c.weightPending);
     });
     if (sellableCrops.length === 0) {
       const iconHtml = ui.svgIcon
@@ -32,7 +196,7 @@
       return ui.renderEmptyState({
         icon: iconHtml,
         title: 'Mandi Bikri ke liye koi upaj nahi hai',
-        subtitle: 'Abhi Godam mein bechne ke liye koi kata hua stock (> 0 Qtl) nahi hai.'
+        subtitle: ''
       });
     }
     const candidateId =
@@ -43,14 +207,19 @@
       : sellableCrops[0].id;
 
     return `
-      <form onsubmit="KisanKhata.tabs.entry.submitBikri(event)" class="kk-card p-4 sm:p-5 space-y-4">
+      <form id="bikriSaleFormCard" onsubmit="KisanKhata.tabs.entry.submitBikri(event)" class="kk-card p-4 sm:p-5 space-y-4">
         <div>
           <label class="kk-label">Fasal Chunein (Godam Stock)</label>
           <select id="entryBikriCrop" onchange="KisanKhata.tabs.entry.updateBikriHint()" class="kk-select">
             ${sellableCrops
               .map((c) => {
-                const rem = Math.max(0, +(c.harvestedQuintals - c.soldQuintals).toFixed(2));
-                return `<option value="${c.id}" ${c.id === defaultCropId ? 'selected' : ''}>${c.icon} ${ui.escapeHtml(c.name)} (${ui.escapeHtml(c.hindiName)}) — ${rem} Qtl Godam mein [${ui.escapeHtml(c.season)}]</option>`;
+                const rem = Math.max(0, +(c.harvestedQuintals - c.soldQuintals).toFixed(4));
+                const stockLabel = c.weightPending
+                  ? rem > 0
+                    ? `${rem} Qtl + Weight Pending`
+                    : 'Weight Pending (Direct to Mandi)'
+                  : `${rem} Qtl Godam mein`;
+                return `<option value="${c.id}" ${c.id === defaultCropId ? 'selected' : ''}>${c.icon} ${ui.escapeHtml(c.name)} (${ui.escapeHtml(c.hindiName)}) — ${stockLabel} [${ui.escapeHtml(c.season)}]</option>`;
               })
               .join('')}
           </select>
@@ -107,7 +276,9 @@
     if (!cropId || !hintEl) return;
     const m = KK.store.getCropMetrics(cropId);
     if (m) {
-      hintEl.textContent = `Available in Godam: ${m.remainingStock} Quintals (Harvested: ${m.crop.harvestedQuintals} Qtl)`;
+      hintEl.textContent = m.crop.weightPending
+        ? 'Direct to Mandi: Tulai parchi ke anusaar exact Quintal darj karein (Weight Pending).'
+        : `Available in Godam: ${m.remainingStock} Quintals (Harvested: ${m.crop.harvestedQuintals} Qtl)`;
     }
     recalcBikri();
   }
@@ -222,9 +393,19 @@
     `;
   }
 
+  function selectCropForBikri(cropId) {
+    formState.prefillCropId = cropId;
+    KK.app.renderActiveTab();
+    const formEl = document.getElementById('bikriSaleFormCard');
+    if (formEl) {
+      formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   function renderEntryTab() {
     return `
       <div class="space-y-5 animate-kk-panel">
+        ${renderFasalStockSection()}
         ${renderBikriForm()}
         ${renderBikriHistory()}
       </div>
@@ -240,8 +421,38 @@
     render: renderEntryTab,
     afterRender: afterRenderEntryTab,
     applyPrefill,
+    openOldStock() {
+      formState.showOldStockForm = true;
+    },
+    toggleOldStock(show) {
+      formState.showOldStockForm = Boolean(show);
+      KK.app.renderActiveTab();
+    },
+    toggleOldNewFields(val) {
+      const box = document.getElementById('entryOldNewBox');
+      if (box) box.classList.toggle('hidden', val !== '__NEW__');
+    },
+    selectCropForBikri,
     updateBikriHint,
     recalcBikri,
-    submitBikri
+    submitBikri,
+    submitOldStock(e) {
+      e.preventDefault();
+      const { store, ui } = KK;
+      const res = store.recordOldStock({
+        choice: document.getElementById('entryOldChoice').value,
+        newCropEn: document.getElementById('entryOldEn')?.value.trim() || '',
+        newCropHi: document.getElementById('entryOldHi')?.value.trim() || '',
+        newCropSeason: document.getElementById('entryOldSeason')?.value || 'Rabi 2026-27',
+        qty: parseFloat(document.getElementById('entryOldQty').value) || 0,
+        pastCost: parseFloat(document.getElementById('entryOldCost').value) || 0,
+        date: ui.getTodayFormatted(),
+        createdAt: new Date().toISOString()
+      });
+      if (!res.ok) return ui.showToast(res.error, 'error');
+      ui.showToast(`Added ${res.qty} Quintals of ${res.crop.hindiName} to Fasal Stock!`, 'success');
+      formState.showOldStockForm = false;
+      KK.app.renderActiveTab();
+    }
   };
 })(window);

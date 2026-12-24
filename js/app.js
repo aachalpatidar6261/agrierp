@@ -119,11 +119,14 @@
         backup: 'more',
         assistant: 'more'
       };
-      if (['crops', 'godam', 'entry', 'backup'].includes(tabId)) {
+      if (['godam', 'entry', 'backup'].includes(tabId)) {
         KK.store.state.moreSubTab = tabId;
       }
       if (legacyMap[tabId]) tabId = legacyMap[tabId];
       if (!KK.TABS.some((t) => t.id === tabId)) tabId = 'diary';
+      if (tabId === 'more' && !['godam', 'entry', 'backup'].includes(KK.store.state.moreSubTab)) {
+        KK.store.state.moreSubTab = 'godam';
+      }
       KK.store.state.activeTab = tabId;
       KK.store.save();
       syncHashFromTab(tabId);
@@ -131,8 +134,8 @@
       global.scrollTo({ top: 0, behavior: 'smooth' });
     },
 
-    openMoreSection(subTab = 'crops') {
-      KK.store.state.moreSubTab = subTab;
+    openMoreSection(subTab = 'godam') {
+      KK.store.state.moreSubTab = ['godam', 'entry', 'backup'].includes(subTab) ? subTab : 'godam';
       KK.store.state.activeTab = 'more';
       KK.store.save();
       syncHashFromTab('more');
@@ -141,19 +144,20 @@
     },
 
     setMoreSubTab(subTab) {
-      KK.store.state.moreSubTab = subTab;
+      KK.store.state.moreSubTab = ['godam', 'entry', 'backup'].includes(subTab) ? subTab : 'godam';
       KK.store.save();
       renderActiveTab();
     },
 
     goToGodam(action = '', opts = {}) {
+      if (action === 'oldstock') {
+        return this.goToEntry('oldstock', opts);
+      }
       KK.store.state.moreSubTab = 'godam';
       KK.store.state.activeTab = 'more';
-      KK.store.state.godamSubTab = action === 'oldstock' ? 'harvest' : 'inputs';
+      KK.store.state.godamSubTab = 'inputs';
       KK.store.save();
-      if (action === 'oldstock' && KK.tabs.godam && typeof KK.tabs.godam.openOldStock === 'function') {
-        KK.tabs.godam.openOldStock();
-      } else if (KK.tabs.godam && typeof KK.tabs.godam.applyPrefill === 'function') {
+      if (KK.tabs.godam && typeof KK.tabs.godam.applyPrefill === 'function') {
         KK.tabs.godam.applyPrefill(opts);
       }
       syncHashFromTab('more');
@@ -163,7 +167,17 @@
 
     goToEntry(subTab = 'bikri', prefill = {}) {
       if (subTab === 'oldstock') {
-        return this.goToGodam('oldstock');
+        KK.store.state.entrySubTab = 'bikri';
+        KK.store.state.moreSubTab = 'entry';
+        KK.store.state.activeTab = 'more';
+        KK.store.save();
+        if (KK.tabs.entry && typeof KK.tabs.entry.openOldStock === 'function') {
+          KK.tabs.entry.openOldStock();
+        }
+        syncHashFromTab('more');
+        renderActiveTab();
+        global.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
       if (subTab === 'kharcha') {
         if (
@@ -405,9 +419,11 @@
       const marketQtyEl = document.getElementById('modalSeedMarketQty');
       const marketCostEl = document.getElementById('modalSeedMarketCost');
       const godamQtyEl = document.getElementById('modalSeedGodamQty');
+      const quickLandEl = document.getElementById('modalQuickTotalLand');
       if (marketQtyEl) marketQtyEl.value = '';
       if (marketCostEl) marketCostEl.value = '';
       if (godamQtyEl) godamQtyEl.value = '';
+      if (quickLandEl) quickLandEl.value = '';
       this.populateCropSeedGodamSelect();
       this.setCropSeedSource('later');
       this.updateLandHint();
@@ -501,13 +517,9 @@
 
       if (quickBox && quickInput) {
         quickBox.classList.toggle('hidden', !needsMoreLand);
-        const minTotalNeeded = +(
-          lockedBigha + (enteredBigha >= 0.5 ? enteredBigha : 1)
-        ).toFixed(2);
-        quickInput.min = String(Math.max(0.5, lockedBigha));
-        if (needsMoreLand && (!quickInput.value || parseFloat(quickInput.value) < minTotalNeeded)) {
-          quickInput.value = String(minTotalNeeded);
-        }
+        quickInput.step = 'any';
+        quickInput.min = '0.01';
+        quickInput.setCustomValidity('');
       }
     },
 
@@ -515,20 +527,17 @@
       const quickInput = document.getElementById('modalQuickTotalLand');
       const season = document.getElementById('modalCropSeason').value;
       const editingCropId = document.getElementById('modalCropId').value.trim() || null;
-      const { lockedBigha } = KK.store.getLandStats(season, editingCropId);
-      const val = parseFloat(quickInput ? quickInput.value : '');
-      if (!Number.isFinite(val) || val < Math.max(0.5, lockedBigha)) {
-        KK.ui.showToast(
-          lockedBigha > 0
-            ? `Kam se kam ${lockedBigha} Bigha daalein.`
-            : 'Kam se kam 0.5 Bigha daalein.',
-          'error'
-        );
+      const { totalBigha: currentTotalBigha } = KK.store.getLandStats(season, editingCropId);
+      const addVal = parseFloat(quickInput ? quickInput.value : '');
+      if (Number.isNaN(addVal) || addVal <= 0) {
+        KK.ui.showToast('Sahi Bigha number daalein (e.g., 0.5 ya 1).', 'error');
         if (quickInput) quickInput.focus();
         return;
       }
-      const res = KK.store.updateFarmProfile({ totalLandBigha: val });
+      const newTotal = +(Number(currentTotalBigha) + addVal).toFixed(2);
+      const res = KK.store.updateFarmProfile({ totalLandBigha: newTotal });
       if (!res.ok) return KK.ui.showToast(res.error, 'error');
+      if (quickInput) quickInput.value = '';
       this.updateLandHint({ preserveInput: true });
       renderActiveTab();
       KK.ui.showToast(`Total Zameen ${res.totalLandBigha} Bigha set ho gayi ✓`, 'success');
@@ -637,6 +646,17 @@
         } else {
           seedMsg = ` • Godam se ${godamQty} ${unit} ${godamLabel} kam kiya`;
         }
+      } else if (!editingCropId && seedSource === 'later') {
+        const pendingSeedRes = KK.store.recordPendingSeedExpense({
+          cropId: res.crop.id,
+          season: res.crop.season,
+          cropLabel,
+          date: today,
+          createdAt: nowIso
+        });
+        if (pendingSeedRes.ok) {
+          seedMsg = ' • Beej payment Baad Mein diary mein joda gaya';
+        }
       }
 
       this.closeAddCrop();
@@ -653,28 +673,67 @@
       return this.submitCropForm(e);
     },
 
+    getHarvestDestination() {
+      const mandiRadio = document.getElementById('harvestDestMandi');
+      return mandiRadio && mandiRadio.checked ? 'mandi_direct' : 'godam';
+    },
+
+    onHarvestDestChange() {
+      const dest = this.getHarvestDestination();
+      const isGodam = dest === 'godam';
+      const cardGodam = document.getElementById('harvestCardGodam');
+      const cardMandi = document.getElementById('harvestCardMandi');
+      const godamFields = document.getElementById('harvestGodamFields');
+      const qtyInput = document.getElementById('modalHarvestQty');
+
+      if (cardGodam) {
+        cardGodam.classList.toggle('is-selected', isGodam);
+      }
+      if (cardMandi) {
+        cardMandi.classList.toggle('is-selected', !isGodam);
+      }
+      if (godamFields) {
+        godamFields.classList.toggle('opacity-55', !isGodam);
+      }
+      if (qtyInput) {
+        qtyInput.required = isGodam;
+      }
+    },
+
+    selectGodamHarvestOption() {
+      const godamRadio = document.getElementById('harvestDestGodam');
+      if (godamRadio && !godamRadio.checked) {
+        godamRadio.checked = true;
+        this.onHarvestDestChange();
+      }
+    },
+
     openHarvest(cropId, { mode = 'add' } = {}) {
       const crop = KK.store.getCropById(cropId);
       if (!crop) return;
-      const rem = +(crop.harvestedQuintals - crop.soldQuintals).toFixed(2);
-      const isComplete = mode === 'complete';
+      const cropDisplayName =
+        crop.hindiName && crop.hindiName.toLowerCase() !== crop.name.toLowerCase()
+          ? `${crop.name} (${crop.hindiName})`
+          : crop.name;
       document.getElementById('modalHarvestCropId').value = cropId;
       document.getElementById('modalHarvestMode').value = mode;
-      document.getElementById('modalHarvestTitle').textContent = isComplete
-        ? 'Upaj Ho Gayi — Fasal Kat Gayi'
-        : 'Nayi Upaj (Add Harvest)';
+      document.getElementById('modalHarvestTitle').textContent = 'Nayi Upaj (Add Harvest)';
       document.getElementById('modalHarvestSubtitle').textContent =
-        `${crop.name} (${crop.hindiName}) • Godam: ${rem} Qtl`;
-      document.getElementById('modalHarvestQtyLabel').textContent = isComplete
-        ? 'Godam Mein Kitne Quintal Upaj Aayi? (Optional agar pehle likh chuke hain)'
-        : 'Harvested Quantity to Add to Godam (Quintals)';
+        `${cropDisplayName} • ${crop.bigha} Bigha`;
+
+      const godamRadio = document.getElementById('harvestDestGodam');
+      if (godamRadio) godamRadio.checked = true;
+      const unitSelect = document.getElementById('modalHarvestUnit');
+      if (unitSelect) unitSelect.value = 'qtl';
       const qtyInput = document.getElementById('modalHarvestQty');
-      qtyInput.min = isComplete ? '0' : '0.5';
-      qtyInput.required = !isComplete;
-      qtyInput.value = '';
-      document.getElementById('modalHarvestSubmitBtn').textContent = isComplete
-        ? 'Upaj Ho Gayi & Zameen Khali Karein ✓'
-        : 'Add Quintals to Godam ✓';
+      if (qtyInput) {
+        qtyInput.min = '0.01';
+        qtyInput.step = 'any';
+        qtyInput.required = true;
+        qtyInput.value = '';
+      }
+      document.getElementById('modalHarvestSubmitBtn').textContent = 'Save Upaj ✓';
+      this.onHarvestDestChange();
       setModalVisible('harvestModal', true);
     },
 
@@ -686,20 +745,42 @@
       e.preventDefault();
       const cropId = document.getElementById('modalHarvestCropId').value;
       const mode = document.getElementById('modalHarvestMode').value || 'add';
-      const qty = parseFloat(document.getElementById('modalHarvestQty').value) || 0;
+      const destination = this.getHarvestDestination();
+      const unit = document.getElementById('modalHarvestUnit')?.value || 'qtl';
+      const qty = parseFloat(document.getElementById('modalHarvestQty')?.value) || 0;
+
+      if (destination === 'godam' && qty <= 0) {
+        return KK.ui.showToast('Kitna nikla sahi matra darj karein.', 'error');
+      }
+
+      const payload = {
+        qty,
+        unit,
+        destination,
+        complete: mode === 'complete' || destination === 'mandi_direct'
+      };
       const res =
         mode === 'complete'
-          ? KK.store.markCropHarvested(cropId, qty)
-          : KK.store.addHarvest(cropId, qty);
+          ? KK.store.markCropHarvested(cropId, payload)
+          : KK.store.addHarvest(cropId, payload);
       if (!res.ok) return KK.ui.showToast(res.error, 'error');
       this.closeHarvest();
       renderActiveTab();
-      KK.ui.showToast(
-        mode === 'complete'
-          ? `${res.crop.hindiName} Upaj Ho Gayi ✓ (${res.crop.bigha} Bigha ab khali hai)`
-          : `Added ${qty} Quintals of ${res.crop.hindiName} to Godam!`,
-        'success'
-      );
+
+      const cropLabel = res.crop.hindiName || res.crop.name;
+      if (destination === 'mandi_direct') {
+        KK.ui.showToast(
+          `${cropLabel} Direct to Mandi saved (Weight Pending — Bikri mein exact quintal likhein) ✓`,
+          'success'
+        );
+      } else if (unit === 'kg') {
+        KK.ui.showToast(
+          `${cropLabel}: ${qty} Kg (${res.addedQtl} Qtl) Godam mein save ho gaya ✓`,
+          'success'
+        );
+      } else {
+        KK.ui.showToast(`${cropLabel}: ${qty} Qtl Godam mein save ho gaya ✓`, 'success');
+      }
     },
 
     openDestroyCrop(cropId) {
@@ -1392,6 +1473,156 @@
           'success'
         );
       }
+    },
+
+    openCropDetailModal(cropId) {
+      const { store, ui } = KK;
+      const crop = store.getCropById(cropId);
+      if (!crop) return;
+
+      const cap = (s) =>
+        String(s || '')
+          .trim()
+          .replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
+
+      const dispName = cap(crop.name);
+      const dispHindi = cap(crop.hindiName);
+      const fullCropTitle = `${dispName} (${dispHindi})`;
+      const m = store.getCropMetrics(crop.id);
+      const status = ui.getCropStatusDisplay(m);
+      const cropStatus = store.getCropStatus(crop);
+      const isActive = cropStatus === 'active';
+      const isHarvested = cropStatus === 'harvested';
+      const isDestroyed = cropStatus === 'destroyed';
+      const catEntries = Object.entries(m.categoryBreakdown || {});
+
+      const isWeightPending = Boolean(crop.weightPending);
+      const statusPillHtml = isHarvested
+        ? `<span class="kk-text-13 font-extrabold bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-lg border border-emerald-200">Upaj Ho Gayi</span>${isWeightPending ? '<span class="kk-text-13 font-extrabold bg-amber-100 text-amber-950 px-2.5 py-0.5 rounded-lg border border-amber-300">Weight Pending</span>' : ''}`
+        : isDestroyed
+        ? '<span class="kk-text-13 font-extrabold bg-rose-100 text-rose-900 px-2.5 py-0.5 rounded-lg border border-rose-200">Destroy / Kharabi</span>'
+        : '';
+
+      const destroyedWhen =
+        isDestroyed && crop.destroyedAt
+          ? ui.formatISTDateTime(crop.destroyedAt, crop.destroyedAt)
+          : '';
+      const destroyedLossAmt = isDestroyed
+        ? Math.max(0, Number(m.totalExpense) || Number(crop.totalExpenseLoss) || 0)
+        : 0;
+      const netProfitDisplay =
+        isDestroyed && m.netProfit < 0
+          ? `${ui.formatINR(m.netProfit)} (Net Nuksaan)`
+          : ui.escapeHtml(status.netProfitColText);
+
+      const detailsSectionHtml = isActive
+        ? `
+          <div class="space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="KisanKhata.modals.closeCropDetailModal(); KisanKhata.modals.openHarvest('${ui.escapeHtml(crop.id)}', { mode: 'complete' })" class="kk-btn kk-btn-sm bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-300">Upaj Ho Gayi</button>
+              <button type="button" onclick="KisanKhata.modals.closeCropDetailModal(); KisanKhata.modals.openDestroyCrop('${ui.escapeHtml(crop.id)}')" class="kk-btn kk-btn-sm bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300">Kharab / Destroy</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200">
+              <button type="button" onclick="KisanKhata.modals.closeCropDetailModal(); KisanKhata.actions.goToEntry('kharcha', { cropId: '${ui.escapeHtml(crop.id)}' })" class="kk-btn kk-btn-sm bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200">+ Kharcha</button>
+              <button type="button" onclick="KisanKhata.modals.closeCropDetailModal(); KisanKhata.actions.goToEntry('bikri', { cropId: '${ui.escapeHtml(crop.id)}' })" class="kk-btn kk-btn-sm bg-kisan-50 hover:bg-kisan-100 text-kisan-800 border-kisan-200">+ Bikri</button>
+              <button type="button" onclick="KisanKhata.modals.closeCropDetailModal(); KisanKhata.modals.openCropBreakdown('${ui.escapeHtml(crop.id)}')" class="kk-btn kk-btn-sm kk-btn-ghost">Hisaab</button>
+            </div>
+          </div>
+        `
+        : isDestroyed
+        ? `
+          <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-2">
+            <div class="grid grid-cols-2 gap-2 text-sm">
+              <div>
+                <span class="kk-text-13 font-bold text-rose-800 block">Destroy Date &amp; Time (IST)</span>
+                <span class="font-extrabold text-slate-900">${ui.escapeHtml(destroyedWhen || 'Darj nahi')}</span>
+              </div>
+              <div>
+                <span class="kk-text-13 font-bold text-rose-800 block">Reason</span>
+                <span class="font-extrabold text-slate-900">${ui.escapeHtml(crop.destroyReason || 'Koi kaaran nahi')}</span>
+              </div>
+              <div>
+                <span class="kk-text-13 font-bold text-rose-800 block">Bigha Freed</span>
+                <span class="font-extrabold text-slate-900 tabular-nums">${crop.bigha} Bigha</span>
+              </div>
+              <div>
+                <span class="kk-text-13 font-bold text-rose-800 block">Total Loss</span>
+                <span class="font-extrabold text-rose-700 tabular-nums">${destroyedLossAmt > 0 ? `-${ui.formatINR(destroyedLossAmt)}` : ui.formatINR(0)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-200">
+            <button type="button" onclick="KisanKhata.modals.closeCropDetailModal(); KisanKhata.modals.openCropBreakdown('${ui.escapeHtml(crop.id)}')" class="kk-btn kk-btn-sm kk-btn-ghost w-full">Sabhi Kharche</button>
+          </div>
+        `
+        : `
+          <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm">
+            <span class="kk-text-13 font-semibold text-slate-700">${isWeightPending && crop.harvestedQuintals === 0 ? 'Tulai Status: <strong>Weight Pending</strong>' : `Kati Hui: <strong>${crop.harvestedQuintals} Qtl</strong>`} • Biki Hui: <strong>${crop.soldQuintals} Qtl</strong></span>
+          </div>
+          <div class="pt-2 border-t border-slate-200 ${isWeightPending ? 'grid grid-cols-2 gap-2' : ''}">
+            ${isWeightPending ? `<button type="button" onclick="KisanKhata.modals.closeCropDetailModal(); KisanKhata.actions.goToEntry('bikri', { cropId: '${ui.escapeHtml(crop.id)}' })" class="kk-btn kk-btn-sm kk-btn-primary w-full">+ Bikri</button>` : ''}
+            <button type="button" onclick="KisanKhata.modals.closeCropDetailModal(); KisanKhata.modals.openCropBreakdown('${ui.escapeHtml(crop.id)}')" class="kk-btn kk-btn-sm kk-btn-ghost w-full">Sabhi Kharche</button>
+          </div>
+        `;
+
+      document.getElementById('cropDetailModalTitle').textContent = fullCropTitle;
+      document.getElementById('cropDetailModalBody').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-kisan-50 border border-kisan-200 flex items-center justify-center text-xl shrink-0">
+              ${crop.icon || '🌿'}
+            </div>
+            <div class="min-w-0 flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-extrabold text-slate-900">${crop.bigha} Bigha • ${ui.escapeHtml(ui.getPeriodDisplayLabel(crop.season))}</span>
+              ${statusPillHtml}
+            </div>
+          </div>
+
+          ${
+            m.remainingStock > 0
+              ? `<div class="inline-flex items-center gap-1 bg-amber-50 border border-amber-300 text-amber-950 px-2.5 py-1 rounded-xl kk-text-13 font-extrabold tabular-nums shrink-0">
+                  ${m.remainingStock} Qtl
+                </div>`
+              : ''
+          }
+        </div>
+
+        <div class="grid grid-cols-3 items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-sm">
+          <div class="text-left">
+            <span class="kk-text-13 font-bold text-slate-700 block">Kul Kharcha</span>
+            <span class="font-extrabold text-rose-700 text-base tabular-nums">${ui.formatINR(m.totalExpense)}</span>
+          </div>
+          <div class="text-center">
+            <span class="kk-text-13 font-bold text-slate-700 block">Kul Bikri</span>
+            <span class="font-extrabold text-kisan-700 text-base tabular-nums">${ui.formatINR(m.totalRevenue)}</span>
+          </div>
+          <div class="text-right">
+            <span class="kk-text-13 font-bold text-slate-700 block">${isDestroyed && m.netProfit < 0 ? 'Net Nuksaan' : 'Shuddh Munafa'}</span>
+            <span class="font-extrabold tabular-nums ${status.netProfitColorCls} text-base">${netProfitDisplay}</span>
+          </div>
+        </div>
+
+        ${
+          catEntries.length > 0
+            ? `<div class="flex flex-wrap gap-1.5">
+                ${catEntries
+                  .map(
+                    ([cat, amt]) =>
+                      `<span class="kk-text-13 font-bold bg-slate-100 text-slate-800 border border-slate-200 px-2.5 py-0.5 rounded-full">${ui.escapeHtml(store.getCategoryDisplayLabel(cat))}: ${ui.formatINR(amt)}</span>`
+                  )
+                  .join('')}
+              </div>`
+            : `<p class="kk-text-13 text-slate-700 font-semibold">Abhi koi kharcha entry nahi hai.</p>`
+        }
+
+        ${detailsSectionHtml}
+      `;
+
+      setModalVisible('cropDetailModal', true);
+    },
+
+    closeCropDetailModal() {
+      setModalVisible('cropDetailModal', false);
     }
   };
 
@@ -1407,8 +1638,10 @@
     };
     const normalizeRoute = (rawTab) => {
       if (!rawTab) return '';
-      if (['crops', 'godam', 'entry', 'backup'].includes(rawTab)) {
+      if (['godam', 'entry', 'backup'].includes(rawTab)) {
         KK.store.state.moreSubTab = rawTab;
+      } else if (rawTab === 'crops') {
+        KK.store.state.moreSubTab = 'godam';
       }
       const mapped = legacyMap[rawTab] || rawTab;
       return KK.TABS.some((t) => t.id === mapped) ? mapped : '';
@@ -1450,6 +1683,7 @@
   global.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     const stack = [
+      ['cropDetailModal', () => KK.modals.closeCropDetailModal()],
       ['vasooliModal', () => KK.modals.closeVasooli()],
       ['pendingAmountModal', () => KK.modals.closePendingAmount()],
       ['clearDataModal', () => KK.modals.closeClearData()],

@@ -6,6 +6,131 @@
 
   const KK = (global.KisanKhata = global.KisanKhata || {});
   let searchQuery = '';
+  let hisaabChartInstance = null;
+
+  function drawHisaabDoughnutFallback(canvas, values, colors) {
+    const size = canvas.parentElement ? canvas.parentElement.clientWidth || 100 : 100;
+    const dpr = global.devicePixelRatio || 1;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    canvas.style.width = `${size}px`;
+    canvas.style.height = `${size}px`;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerR = Math.max(10, size / 2 - 3);
+    const innerR = outerR * 0.68;
+    const total = values.reduce((acc, v) => acc + (Number(v) || 0), 0);
+
+    if (total <= 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, (outerR + innerR) / 2, 0, Math.PI * 2);
+      ctx.lineWidth = outerR - innerR;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.stroke();
+      return;
+    }
+
+    let startAngle = -Math.PI / 2;
+    values.forEach((val, idx) => {
+      const v = Number(val) || 0;
+      if (v <= 0) return;
+      const slice = (v / total) * Math.PI * 2;
+      const endAngle = startAngle + slice;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, startAngle, endAngle);
+      ctx.arc(cx, cy, innerR, endAngle, startAngle, true);
+      ctx.closePath();
+      ctx.fillStyle = colors[idx] || '#16a34a';
+      ctx.fill();
+      if (values.length > 1) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
+      startAngle = endAngle;
+    });
+  }
+
+  function afterRenderHisaabTab() {
+    const canvas = document.getElementById('hisaabLandChartCanvas');
+    if (!canvas) return;
+
+    const { store } = KK;
+    const land = store.getLandStats(store.state);
+
+    const labels = [];
+    const dataValues = [];
+    const bgColors = [];
+
+    land.periodCrops.forEach((c) => {
+      labels.push(`${c.hindiName || c.name} (${c.season.split(' ')[0]})`);
+      dataValues.push(c.bigha);
+      bgColors.push(c.color || '#16a34a');
+    });
+
+    if (land.otherSeasonLockedBigha > 0) {
+      labels.push('Doosre Season');
+      dataValues.push(land.otherSeasonLockedBigha);
+      bgColors.push('#64748b');
+    }
+
+    if (land.availableBigha > 0) {
+      labels.push('Available');
+      dataValues.push(land.availableBigha);
+      bgColors.push('#cbd5e1');
+    }
+
+    if (typeof global.Chart === 'undefined') {
+      drawHisaabDoughnutFallback(canvas, dataValues, bgColors);
+      return;
+    }
+
+    if (hisaabChartInstance) {
+      hisaabChartInstance.destroy();
+      hisaabChartInstance = null;
+    }
+
+    hisaabChartInstance = new global.Chart(canvas.getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [
+          {
+            data: dataValues,
+            backgroundColor: bgColors,
+            borderWidth: 2,
+            borderColor: '#ffffff',
+            hoverOffset: 3
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        cutout: '68%',
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` ${ctx.label}: ${ctx.parsed} Bigha`
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function capitalizeWords(str) {
+    return String(str || '')
+      .trim()
+      .replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
+  }
 
   function renderHisaabTab() {
     const { store, ui } = KK;
@@ -23,10 +148,10 @@
 
     const periodCrops = store.getCropsForPeriod(period);
     const scopeFiltersHtml = `
-      <section id="hisaabScopeBar" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-slate-200">
-        <div>
-          <label for="globalPeriodFilter" class="kk-label mb-1">Samay</label>
-          <select id="globalPeriodFilter" onchange="KisanKhata.actions.onPeriodChange(this.value)" class="kk-select bg-white">
+      <section id="hisaabScopeBar" class="kk-hisaab-scope-row">
+        <div class="kk-hisaab-scope-field">
+          <label for="globalPeriodFilter" class="kk-hisaab-scope-label">Samay:</label>
+          <select id="globalPeriodFilter" onchange="KisanKhata.actions.onPeriodChange(this.value)" class="kk-select">
             ${(KK.SEASONS || [])
               .map(
                 (s) =>
@@ -35,9 +160,9 @@
               .join('')}
           </select>
         </div>
-        <div>
-          <label for="globalCropFilter" class="kk-label mb-1">Fasal</label>
-          <select id="globalCropFilter" onchange="KisanKhata.actions.onCropFilterChange(this.value)" class="kk-select bg-white">
+        <div class="kk-hisaab-scope-field">
+          <label for="globalCropFilter" class="kk-hisaab-scope-label">Fasal:</label>
+          <select id="globalCropFilter" onchange="KisanKhata.actions.onCropFilterChange(this.value)" class="kk-select">
             <option value="ALL" ${cropFilter === 'ALL' ? 'selected' : ''}>Sabhi Fasalein (${periodCrops.length})</option>
             ${periodCrops
               .map(
@@ -47,6 +172,45 @@
               .join('')}
             <option value="__ADD_NEW__">+ Nayi Fasal Jodein</option>
           </select>
+        </div>
+      </section>
+    `;
+
+    const land = store.getLandStats(store.state);
+    const legendChipsHtml =
+      land.periodCrops
+        .map(
+          (c) => `
+            <span class="kk-hisaab-legend-chip">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${ui.escapeHtml(c.color || '#16a34a')}"></span>
+              <span>${ui.escapeHtml(c.hindiName || c.name)} (${ui.escapeHtml(c.season.split(' ')[0])}) • ${c.bigha} Bigha</span>
+            </span>
+          `
+        )
+        .join('') +
+      (land.otherSeasonLockedBigha > 0
+        ? `<span class="kk-hisaab-legend-chip">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
+            <span>Doosre Season • ${land.otherSeasonLockedBigha} Bigha</span>
+          </span>`
+        : '') +
+      (land.availableBigha > 0 || land.totalBigha === 0
+        ? `<span class="kk-hisaab-legend-chip is-available">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
+            <span>Available • ${land.availableBigha} Bigha</span>
+          </span>`
+        : '');
+
+    const landDonutCardHtml = `
+      <section class="kk-card kk-hisaab-donut-card">
+        <div class="kk-hisaab-donut-wrap">
+          <canvas id="hisaabLandChartCanvas"></canvas>
+          <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span class="text-base font-extrabold text-slate-900 leading-none tabular-nums">${land.totalBigha} Bigha</span>
+          </div>
+        </div>
+        <div class="kk-hisaab-legend-list">
+          ${legendChipsHtml}
         </div>
       </section>
     `;
@@ -83,6 +247,9 @@
       </div>
     `;
 
+    const activeSectionCrops = summary.crops.filter(
+      (c) => store.getCropStatus(c) === 'active'
+    );
     const cropsQuickHtml = `
       <section class="space-y-2.5">
         <div class="flex items-center gap-2 text-slate-900">
@@ -90,41 +257,36 @@
           <h3 class="text-base font-extrabold text-slate-900">Crops &amp; Zameen</h3>
         </div>
         ${
-          summary.crops.length === 0
-            ? ''
-            : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                ${summary.crops
+          activeSectionCrops.length === 0
+            ? `<p class="kk-text-13 font-semibold text-slate-700">Abhi koi chalu fasal nahi hai.</p>`
+            : `<div class="kk-hisaab-crops-grid">
+                ${activeSectionCrops
                   .map((c) => {
                     const m = store.getCropMetrics(c.id);
                     const status = ui.getCropStatusDisplay(m);
-                    const cropLifecycle = store.getCropStatus(c);
-                    const lifecycleTag =
-                      cropLifecycle === 'harvested'
-                        ? ' • Upaj Ho Gayi'
-                        : cropLifecycle === 'destroyed'
-                        ? ' • Destroy'
-                        : '';
+                    const dispName = capitalizeWords(c.name);
+                    const dispHindi = capitalizeWords(c.hindiName);
                     return `
                       <div
                         role="button"
                         tabindex="0"
-                        onclick="KisanKhata.modals.openCropBreakdown('${ui.escapeHtml(c.id)}')"
-                        onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); KisanKhata.modals.openCropBreakdown('${ui.escapeHtml(c.id)}'); }"
-                        title="Tap to view ${ui.escapeHtml(c.name)} Kharcha Breakdown"
-                        class="kk-diary-paper-card hover:border-kisan-300 px-3.5 py-3 flex items-center justify-between gap-2 cursor-pointer transition active:scale-[0.99]"
+                        onclick="KisanKhata.modals.openCropDetailModal('${ui.escapeHtml(c.id)}')"
+                        onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); KisanKhata.modals.openCropDetailModal('${ui.escapeHtml(c.id)}'); }"
+                        title="Tap to view ${ui.escapeHtml(dispName)} Details"
+                        class="kk-diary-paper-card hover:border-kisan-300 px-3.5 py-3 flex flex-col justify-between gap-2 cursor-pointer transition active:scale-[0.99]"
                       >
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          <span class="w-9 h-9 rounded-lg bg-kisan-50 border border-kisan-200 text-kisan-700 flex items-center justify-center shrink-0">
-                            ${ui.svgIcon('sprout', 18)}
-                          </span>
+                        <div class="flex items-start justify-between gap-2">
                           <div class="min-w-0">
-                            <div class="text-sm font-extrabold text-slate-900 truncate">${ui.escapeHtml(c.name)} (${ui.escapeHtml(c.hindiName)})</div>
-                            <div class="kk-text-13 text-slate-700 font-semibold">${c.bigha} Bigha • ${m.remainingStock} Qtl${lifecycleTag}</div>
+                            <div class="text-sm font-extrabold text-slate-900 truncate">${ui.escapeHtml(dispName)} (${ui.escapeHtml(dispHindi)})</div>
+                            <div class="kk-text-13 text-slate-700 font-semibold">${c.bigha} Bigha • ${m.remainingStock} Qtl</div>
+                          </div>
+                          <div class="text-right shrink-0">
+                            <div class="text-sm font-extrabold tabular-nums ${status.colorCls}">${ui.escapeHtml(status.valueText)}</div>
+                            <div class="kk-text-13 font-bold ${status.sublabelColorCls}">${ui.escapeHtml(status.label)}</div>
                           </div>
                         </div>
-                        <div class="text-right shrink-0">
-                          <div class="text-sm font-extrabold tabular-nums ${status.colorCls}">${ui.escapeHtml(status.valueText)}</div>
-                          <div class="kk-text-13 font-bold ${status.sublabelColorCls}">${ui.escapeHtml(status.label)}</div>
+                        <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                          <span class="kk-text-13 font-extrabold bg-kisan-50 text-kisan-800 px-2 py-0.5 rounded border border-kisan-200">Active</span>
                         </div>
                       </div>
                     `;
@@ -135,69 +297,68 @@
       </section>
     `;
 
-    const destroyedCrops = summary.crops.filter((c) => store.getCropStatus(c) === 'destroyed');
-    const destroyHistoryHtml =
-      destroyedCrops.length === 0
-        ? ''
-        : `
-          <section class="kk-card p-3.5 sm:p-4 space-y-2.5">
-            <details open class="space-y-2.5">
-              <summary class="cursor-pointer flex items-center justify-between gap-2 text-base font-extrabold text-rose-800 list-none">
-                <span class="inline-flex items-center gap-2">
-                  <span>Destroy / Kharabi History (${destroyedCrops.length})</span>
-                </span>
-                <span class="kk-text-13 font-bold text-slate-700">Tap item for Sabhi Kharche →</span>
-              </summary>
-              <div class="space-y-2 pt-1">
-                ${destroyedCrops
-                  .map((c) => {
-                    const m = store.getCropMetrics(c.id);
-                    const lossAmt = Math.max(0, Number(m.totalExpense) || Number(c.totalExpenseLoss) || 0);
-                    const whenText = c.destroyedAt
-                      ? ui.formatISTDateTime(c.destroyedAt, c.destroyedAt)
-                      : '';
-                    const lossDisplay = lossAmt > 0 ? `-${ui.formatINR(lossAmt)}` : ui.formatINR(0);
-                    return `
-                      <div
-                        role="button"
-                        tabindex="0"
-                        onclick="KisanKhata.modals.openCropBreakdown('${ui.escapeHtml(c.id)}')"
-                        onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); KisanKhata.modals.openCropBreakdown('${ui.escapeHtml(c.id)}'); }"
-                        title="Tap to view ${ui.escapeHtml(c.name)} Sabhi Kharche"
-                        class="bg-rose-50/70 hover:bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition active:scale-[0.99]"
-                      >
-                        <div class="min-w-0 space-y-0.5">
-                          <div class="text-sm font-extrabold text-slate-900 truncate">${ui.escapeHtml(c.name)} (${ui.escapeHtml(c.hindiName)}) • ${c.bigha} Bigha</div>
-                          <div class="kk-text-13 text-slate-700 font-semibold">${whenText ? `${ui.escapeHtml(whenText)} • ` : ''}Reason: <strong class="text-slate-900">${ui.escapeHtml(c.destroyReason || 'Koi kaaran nahi')}</strong></div>
-                        </div>
-                        <div class="text-right shrink-0">
-                          <div class="text-sm font-extrabold tabular-nums text-rose-700">${ui.escapeHtml(lossDisplay)}</div>
-                          <div class="kk-text-13 font-bold text-rose-700">Total Loss</div>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join('')}
-              </div>
-            </details>
-          </section>
-        `;
+    const destroyedCrops = (store.state.crops || []).filter(
+      (c) =>
+        (store.getCropStatus(c) === 'destroyed' || Boolean(c.destroyedAt)) &&
+        (cropFilter === 'ALL' || c.id === cropFilter)
+    );
 
-    let filtered = cashLedgerTxs.filter((t) => {
-      if (activeFilter === 'expense') return t.type === 'expense';
-      if (activeFilter === 'sale') return t.type === 'sale';
-      if (activeFilter === 'store_purchase') return t.type === 'store_purchase';
-      if (activeFilter === 'pending_amount') {
-        return t.type === 'expense' && (t.amount === null || t.amount === undefined || t.status === 'pending_amount');
-      }
-      if (activeFilter === 'udhaar') {
-        return (
-          (t.type === 'sale' && t.pendingUdhaar > 0) ||
-          (t.type === 'expense' && t.paymentStatus === 'Udhaar' && (Number(t.amount) || 0) > 0)
-        );
-      }
-      return true;
-    });
+    const renderDestroyedLedgerRow = (c) => {
+      const m = store.getCropMetrics(c.id);
+      const lossAmt = Math.max(0, Number(m.totalExpense) || Number(c.totalExpenseLoss) || 0);
+      const whenText = c.destroyedAt ? ui.formatISTDateTime(c.destroyedAt, c.destroyedAt) : '';
+      const lossDisplay = lossAmt > 0 ? `-${ui.formatINR(lossAmt)}` : ui.formatINR(0);
+      const dispName = capitalizeWords(c.name);
+      const dispHindi = capitalizeWords(c.hindiName);
+      return `
+        <div
+          role="button"
+          tabindex="0"
+          onclick="KisanKhata.modals.openCropDetailModal('${ui.escapeHtml(c.id)}')"
+          onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); KisanKhata.modals.openCropDetailModal('${ui.escapeHtml(c.id)}'); }"
+          title="Tap to view ${ui.escapeHtml(dispName)} Details"
+          class="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-rose-50/50 transition cursor-pointer"
+        >
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="kk-text-13 font-extrabold bg-rose-100 text-rose-900 border border-rose-200 px-2.5 py-0.5 rounded-lg">Destroy / Kharab</span>
+              ${whenText ? `<span class="kk-text-13 text-slate-700 font-semibold">${ui.escapeHtml(whenText)}</span>` : ''}
+            </div>
+            <div class="text-base font-extrabold text-slate-900">${ui.escapeHtml(dispName)} (${ui.escapeHtml(dispHindi)}) • ${c.bigha} Bigha</div>
+            <div class="kk-text-13 text-slate-700 font-semibold">Reason: <strong class="text-slate-900">${ui.escapeHtml(c.destroyReason || 'Koi kaaran nahi')}</strong></div>
+          </div>
+          <div class="sm:text-right shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
+            <div class="text-base font-extrabold tabular-nums text-rose-700">${ui.escapeHtml(lossDisplay)}</div>
+            <div class="kk-text-13 font-bold text-rose-700">Total Loss</div>
+          </div>
+        </div>
+      `;
+    };
+
+    let filtered =
+      activeFilter === 'destroyed'
+        ? []
+        : cashLedgerTxs.filter((t) => {
+            if (activeFilter === 'expense') return t.type === 'expense';
+            if (activeFilter === 'sale') return t.type === 'sale';
+            if (activeFilter === 'store_purchase') return t.type === 'store_purchase';
+            if (activeFilter === 'pending_amount') {
+              return (
+                t.type === 'expense' &&
+                (t.amount === null || t.amount === undefined || t.status === 'pending_amount')
+              );
+            }
+            if (activeFilter === 'udhaar') {
+              return (
+                (t.type === 'sale' && t.pendingUdhaar > 0) ||
+                (t.type === 'expense' && t.paymentStatus === 'Udhaar' && (Number(t.amount) || 0) > 0)
+              );
+            }
+            return true;
+          });
+
+    let filteredDestroyed =
+      activeFilter === 'ALL' || activeFilter === 'destroyed' ? destroyedCrops.slice() : [];
 
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
@@ -216,10 +377,16 @@
           .toLowerCase();
         return hay.includes(q);
       });
+      filteredDestroyed = filteredDestroyed.filter((c) => {
+        const hay = [c.name, c.hindiName, c.destroyReason, c.destroyedAt, 'destroy', 'kharab']
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(q);
+      });
     }
 
     const counts = {
-      ALL: cashLedgerTxs.length,
+      ALL: cashLedgerTxs.length + destroyedCrops.length,
       pending_amount: pendingItems.length,
       expense: cashLedgerTxs.filter((t) => t.type === 'expense').length,
       sale: cashLedgerTxs.filter((t) => t.type === 'sale').length,
@@ -228,7 +395,8 @@
         (t) =>
           (t.type === 'sale' && t.pendingUdhaar > 0) ||
           (t.type === 'expense' && t.paymentStatus === 'Udhaar' && (Number(t.amount) || 0) > 0)
-      ).length
+      ).length,
+      destroyed: destroyedCrops.length
     };
 
     const filterButtons = [
@@ -237,7 +405,8 @@
       { id: 'expense', label: `Kharcha (${counts.expense})` },
       { id: 'sale', label: `Bikri (${counts.sale})` },
       { id: 'store_purchase', label: `Store (${counts.store_purchase})` },
-      { id: 'udhaar', label: `${ui.svgIcon('clock', 15)}<span>Udhaar (${counts.udhaar})</span>` }
+      { id: 'udhaar', label: `${ui.svgIcon('clock', 15)}<span>Udhaar (${counts.udhaar})</span>` },
+      { id: 'destroyed', label: `Destroy / Kharab (${counts.destroyed})` }
     ];
 
     const ledgerControlsHtml = `
@@ -268,25 +437,34 @@
       </section>
     `;
 
+    const listRowsHtml =
+      filteredDestroyed.map(renderDestroyedLedgerRow).join('') +
+      filtered
+        .map((t) =>
+          ui.renderTransactionRow(t, store.getCropById(t.cropId), {
+            showActions: true,
+            openCropDetailOnTap: true
+          })
+        )
+        .join('');
+
     const listHtml =
-      filtered.length === 0
+      filtered.length === 0 && filteredDestroyed.length === 0
         ? `<p class="text-sm font-medium text-slate-700 py-2">No entry</p>`
         : `
           <section class="kk-card overflow-hidden">
             <div class="divide-y divide-slate-200">
-              ${filtered
-                .map((t) => ui.renderTransactionRow(t, store.getCropById(t.cropId), { showActions: true }))
-                .join('')}
+              ${listRowsHtml}
             </div>
           </section>
         `;
 
     return `
-      <div class="space-y-5 animate-kk-panel">
+      <div class="space-y-4 animate-kk-panel">
         ${kpisHtml}
         ${scopeFiltersHtml}
+        ${landDonutCardHtml}
         ${cropsQuickHtml}
-        ${destroyHistoryHtml}
         ${ledgerControlsHtml}
         ${listHtml}
       </div>
@@ -306,6 +484,7 @@
   KK.tabs = KK.tabs || {};
   KK.tabs.hisaab = {
     render: renderHisaabTab,
+    afterRender: afterRenderHisaabTab,
     onSearch
   };
 })(window);

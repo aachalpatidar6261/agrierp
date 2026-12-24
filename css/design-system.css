@@ -369,6 +369,10 @@ body {
   padding: 0.25rem;
 }
 
+.kk-segmented.grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .kk-seg-btn {
   padding: 0.5rem 0.75rem;
   border-radius: 0.625rem;
@@ -824,4 +828,476 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Compact Godam & Store (Khad, Diesel & Beej) */
+.kk-godam-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  box-shadow: none;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.kk-godam-card .kk-input,
+.kk-godam-card .kk-select {
+  min-height: 2.5rem;
+  padding: 0.4375rem 0.6875rem;
+  font-size: 0.9375rem;
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  border-radius: 0.5rem;
+}
+
+.kk-godam-card .kk-label {
+  font-size: 0.8125rem;
+  color: #334155;
+  margin-bottom: 0.25rem;
+}
+
+.kk-godam-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .kk-godam-cat-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+
+  .kk-godam-cat-grid > button {
+    flex: 1 1 0%;
+    min-width: 112px;
+  }
+
+  .kk-godam-cat-grid > .kk-godam-add-btn {
+    flex: 0 0 auto;
+    min-width: 88px;
+  }
+}
+
+.kk-godam-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1.5px dashed #166534;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.kk-godam-add-btn:hover {
+  background: #dcfce7;
+}
+
+.kk-godam-add-btn.is-active {
+  background: #ecfdf5;
+  border-style: solid;
+  border-color: #166534;
+  color: #166534;
+}
+
+.kk-godam-add-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px dashed #166534;
+  background: #f0fdf4;
+}
+
+.kk-godam-add-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kk-godam-cat-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.kk-godam-cat-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.kk-godam-cat-btn.is-active {
+  background: #ecfdf5;
+  border-color: #166534;
+  color: #166534;
+}
+
+.kk-godam-form-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.kk-godam-seg {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  padding: 0.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.kk-godam-seg--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kk-godam-seg--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kk-godam-seg-btn {
+  min-height: 2.375rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #334155;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.kk-godam-seg-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.kk-godam-seg-btn.is-active {
+  background: #166534;
+  color: #ffffff;
+}
+
+.kk-godam-chip-btn {
+  min-height: 2.125rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.78125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.kk-godam-chip-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.kk-godam-form-4col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.kk-godam-form-3col {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.kk-godam-form-2col {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .kk-godam-form-4col {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .kk-godam-form-3col {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .kk-godam-form-2col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kk-godam-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.kk-godam-save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.625rem;
+  padding: 0.625rem 1.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid #166534;
+  background: #166534;
+  color: #ffffff;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.kk-godam-save-btn:hover:not(:disabled) {
+  background: #14532d;
+}
+
+.kk-godam-save-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Hisaab Compact Scope Row, Slim Bigha Donut Card & 3-Col Crop Grid */
+.kk-hisaab-scope-row {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+@media (min-width: 640px) {
+  .kk-hisaab-scope-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kk-hisaab-scope-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #ffffff;
+  border: 1px solid var(--kk-border);
+  border-radius: 0.625rem;
+  padding: 0.375rem 0.625rem;
+}
+
+.kk-hisaab-scope-label {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: #334155;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.kk-hisaab-scope-field .kk-select {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.kk-hisaab-donut-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+}
+
+.kk-hisaab-donut-wrap {
+  width: 6.25rem;
+  height: 6.25rem;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.kk-hisaab-legend-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.kk-hisaab-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 0.375rem 0.6875rem;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.kk-hisaab-legend-chip.is-available {
+  background: #fefce8;
+  border-color: #fde68a;
+  color: #78350f;
+}
+
+.kk-hisaab-crops-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .kk-hisaab-crops-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Nayi Upaj (Add Harvest) Modal */
+.kk-harvest-body {
+  padding: 16px;
+}
+
+.kk-harvest-info-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background-color: #f8fafc;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.kk-harvest-info-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #166534;
+}
+
+.kk-harvest-card {
+  display: block;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  padding: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.kk-harvest-card.is-selected {
+  background-color: #f0fdf4;
+  border: 1.5px solid #166534;
+}
+
+.kk-harvest-radio {
+  accent-color: #166534;
+  width: 1.125rem;
+  height: 1.125rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.kk-harvest-qty-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kk-harvest-qty-row:focus-within {
+  border-color: #166534;
+  box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.14);
+}
+
+.kk-harvest-qty-input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  min-height: 2.75rem;
+  border: none;
+  border-radius: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+  background-color: #ffffff;
+}
+
+.kk-harvest-qty-input:focus {
+  outline: none;
+}
+
+.kk-harvest-qty-select {
+  width: 140px;
+  flex-shrink: 0;
+  min-height: 2.75rem;
+  border: none;
+  border-left: 1px solid #e2e8f0;
+  border-radius: 0;
+  padding: 0.5rem 0.625rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #0f172a;
+  background-color: #f8fafc;
+}
+
+.kk-harvest-qty-select:focus {
+  outline: none;
+}
+
+.kk-harvest-tip {
+  background-color: #f8fafc;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.4;
 }
